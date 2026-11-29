@@ -444,8 +444,8 @@ func TestNoJavaScriptOnContentPages(t *testing.T) {
 	h := newServer(t, seo.EnvProd)
 	for _, p := range []string{"/", "/artworks/close-quarters", "/artists/bacon-peggy"} {
 		body := do(t, h, "GET", p, "", nil).body
-		if body == "" {
-			t.Errorf("%s empty body", p)
+		if !strings.Contains(body, "</html>") {
+			t.Errorf("%s did not render a page", p)
 		}
 		// JSON-LD blocks are data, not code; anything else with src= is eager JS.
 		for _, tag := range regexp.MustCompile(`<script[^>]*>`).FindAllString(body, -1) {
