@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: Go — lint & test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go vet ./...
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          working-directory: server
+          version: latest
+      - name: Test
+        run: go test -race -count=1 -coverprofile=coverage.out ./...
+      - name: Coverage summary
+        if: always()
+        run: |
+          go tool cover -func=coverage.out | tail -1 >> "$GITHUB_STEP_SUMMARY" || true
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  gleam:
+    name: Gleam — format & test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "28"
+          gleam-version: "1.16.0"
+          rebar3-version: "3"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: gleam deps download
+      - run: gleam format --check src test
+      - run: gleam test
+
+  e2e-static:
+    name: UAT suite — typecheck & lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx eslint .
+      - run: npx playwright test --list > /dev/null
+      - run: npm audit --omit=dev --audit-level=high
+
+  hygiene:
+    name: Workflows & secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: actionlint
+        run: |
+          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
+          ./actionlint -color
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: devauth must never reach deploy paths
+        run: |
+          # Production stage of the Dockerfile (everything after "AS prod") must not mention devauth/uat
+          if sed -n '/AS prod/,$p' Dockerfile | grep -nE 'devauth|--from=uat'; then
+            echo "::error::devauth in the production image stage"; exit 1
+          fi
+          # Deploy configs must build the prod target only
+          grep -q 'build-target = "prod"' fly.toml && grep -q 'build-target = "prod"' fly.staging.toml \
+            || { echo "::error::fly configs must use build-target prod"; exit 1; }
+          if grep -nE 'devauth|target uat' fly*.toml .github/workflows/deploy-*.yml; then
+            echo "::error::devauth referenced in a deploy path"; exit 1
+          fi

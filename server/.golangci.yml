@@ -1,0 +1,20 @@
+version: "2"
+linters:
+  enable:
+    - bodyclose
+    - errorlint
+    - gosec
+    - misspell
+    - noctx
+    - revive
+    - unconvert
+    - unparam
+  settings:
+    gosec:
+      excludes: [G104]
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [gosec, unparam]
+formatters:
+  enable: [gofmt, goimports]

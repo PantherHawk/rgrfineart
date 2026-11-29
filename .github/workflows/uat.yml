@@ -1,0 +1,97 @@
+name: UAT
+
+# User acceptance testing: build the real image (plus the test-only sign-in
+# provider), seed the sample catalogue, and let Playwright act as real
+# visitors — guest, collector, owner, mobile, crawler. Screenshots, videos and
+# traces are uploaded; a summary is posted on the PR.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: uat-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  uat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build UAT image
+        run: docker build --target uat -t rgr:uat .
+
+      - name: Start app with sample data
+        run: |
+          docker run -d --name rgr -p 8080:8080 \
+            -e APP_ENV=test \
+            -e BASE_URL=http://localhost:8080 \
+            -e IMG_BASE=http://localhost:8080/img \
+            -e DB_PATH=/tmp/uat.db \
+            -e SEED_FIXTURES=/app/fixtures/catalog.json \
+            -e ADMIN_EMAILS=owner@rgrfinearts.test \
+            -e SESSION_KEY=$(openssl rand -base64 32) \
+            rgr:uat
+          for i in $(seq 1 30); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
+          docker logs rgr | tail -20
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Install Playwright
+        working-directory: e2e
+        run: npm ci && npx playwright install --with-deps chromium webkit
+
+      - name: Run UAT
+        working-directory: e2e
+        env:
+          BASE_URL: http://localhost:8080
+        run: npx playwright test
+
+      - name: Upload report, screenshots, traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uat-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 14
+
+      - name: Comment summary on PR
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require('fs');
+            let body = '### 🧑‍🎨 User acceptance tests\n';
+            try {
+              const r = JSON.parse(fs.readFileSync('e2e/results.json', 'utf8'));
+              const s = r.stats;
+              body += `**${s.expected} passed · ${s.unexpected} failed · ${s.flaky} flaky · ${s.skipped} skipped**\n\n`;
+              const fails = [];
+              const walk = (suite, trail) => {
+                for (const sp of suite.specs ?? []) for (const t of sp.tests ?? [])
+                  if (t.status === 'unexpected') fails.push(`- ${[...trail, sp.title].join(' › ')} (${t.projectName})`);
+                for (const c of suite.suites ?? []) walk(c, [...trail, c.title]);
+              };
+              for (const s of r.suites) walk(s, []);
+              if (fails.length) body += '<details><summary>Failures</summary>\n\n' + fails.slice(0, 60).join('\n') + '\n</details>\n';
+            } catch (e) { body += '_No results file — the app may not have started. See logs._\n'; }
+            body += `\n[Screenshots, videos & traces](${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID})`;
+            const { data: comments } = await github.rest.issues.listComments({ ...context.repo, issue_number: context.issue.number });
+            const mine = comments.find(c => c.body.startsWith('### 🧑‍🎨 User acceptance tests'));
+            if (mine) await github.rest.issues.updateComment({ ...context.repo, comment_id: mine.id, body });
+            else await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
+
+      - name: App logs
+        if: always()
+        run: docker logs rgr || true

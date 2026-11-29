@@ -1,0 +1,60 @@
+name: AI review
+
+# An independent reviewer agent: fresh context, read-only, never pushes.
+# Needs repo secret ANTHROPIC_API_KEY.
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  id-token: write
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Check secret
+        id: key
+        env:
+          K: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$K" ]; then echo "present=false" >> "$GITHUB_OUTPUT"; echo "::warning::ANTHROPIC_API_KEY not set; skipping AI review"; else echo "present=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: anthropics/claude-code-action@v1
+        if: steps.key.outputs.present == 'true'
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: >-
+            --allowedTools "Read,Glob,Grep,Bash(git diff:*),Bash(git log:*),mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            You are an independent senior reviewer. You did not write this code.
+            Read AGENTS.md and docs/DESIGN.md first; they are the contract.
+
+            Review only the diff of this PR against its base branch. Focus on, in order:
+            1. Security: auth/session/CSRF flaws, prices leaking to guests (HTML, JSON, JSON-LD,
+               facets, sort order), missing security headers, injection, upload handling,
+               secrets, and the devauth tag reaching a deploy path.
+            2. Correctness against DESIGN.md and the existing tests. Flag any weakened,
+               deleted or skipped test.
+            3. Performance budgets (DESIGN §9) and accessibility (WCAG 2.2 AA).
+            4. Simplicity: unnecessary code or dependencies.
+
+            Post inline comments for specific lines. Then post ONE summary comment that starts
+            with "### 🤖 Independent review", with a verdict of APPROVE, COMMENT or REQUEST_CHANGES,
+            and a short ranked list of findings. Do not nitpick formatting; CI does that.
+            Never push commits.

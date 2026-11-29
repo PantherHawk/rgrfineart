@@ -1,0 +1,38 @@
+# no-mistakes gate (https://github.com/kunchenguid/no-mistakes)
+# Agents in Codespaces push with `git push no-mistakes`; the gate reviews,
+# tests and lints in a disposable worktree before forwarding to origin and
+# opening the PR. GitHub Actions stays the source of truth.
+# Key reference: https://kunchenguid.github.io/no-mistakes/reference/repo-config/
+agent: [claude, codex]
+
+commands:
+  prepare: make deps
+  format: make fmt
+  lint: make lint
+  test: make test
+
+review:
+  max_fix_rounds: 3
+  path_instructions:
+    - path: server/internal/auth/**
+      instructions: Security-critical. Check PKCE, state/nonce, constant-time comparisons, cookie flags, and that unverified emails can never become admin.
+    - path: server/internal/web/**
+      instructions: Every response needs the security headers from docs/DESIGN.md §7. Guests must never receive prices in HTML, JSON or JSON-LD.
+    - path: docs/DESIGN.md
+      instructions: Design changes need explicit owner approval; flag them rather than fixing.
+
+protected_paths:
+  - docs/DESIGN.md
+  - .github/workflows/**
+  - fly.toml
+
+ignore_patterns:
+  - web/manifest.toml
+  - e2e/package-lock.json
+
+ci:
+  required_reviews: []
+
+providers:
+  github:
+    draft_pull_requests: false

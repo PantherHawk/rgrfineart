@@ -1,0 +1,19 @@
+{
+  "name": "rgrfinearts",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/go:1": { "version": "1.26" },
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" },
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "forwardPorts": [8080],
+  "portsAttributes": { "8080": { "label": "RGR Fine Arts", "onAutoForward": "openPreview" } },
+  "customizations": {
+    "vscode": {
+      "extensions": ["golang.go", "gleam.gleam", "ms-playwright.playwright", "dbaeumer.vscode-eslint", "anthropic.claude-code"]
+    }
+  },
+  "hostRequirements": { "cpus": 4, "memory": "8gb" }
+}

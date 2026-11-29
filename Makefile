@@ -1,0 +1,42 @@
+.PHONY: deps fmt lint test test-go test-gleam uat build run dev clean
+
+deps:
+	cd server && go mod download
+	cd web && gleam deps download
+	cd e2e && npm ci
+
+fmt:
+	cd server && gofmt -w .
+	cd web && gleam format src test
+	cd e2e && npx eslint --fix . || true
+
+lint:
+	cd server && test -z "$$(gofmt -l .)" && go vet ./... && golangci-lint run ./...
+	cd web && gleam format --check src test && gleam build
+	cd e2e && npx tsc --noEmit && npx eslint .
+
+test: test-go test-gleam
+
+test-go:
+	cd server && go test -race -count=1 -cover ./...
+
+test-gleam:
+	cd web && gleam test
+
+# Bundle islands into server/internal/web/static (M5)
+build:
+	cd web && gleam build --target javascript
+	cd server && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../bin/rgr ./cmd/rgr
+
+# UAT build includes the fake sign-in provider; NEVER used for staging/prod.
+build-uat:
+	cd server && CGO_ENABLED=0 go build -tags devauth -o ../bin/rgr-uat ./cmd/rgr
+
+run: build
+	APP_ENV=dev DB_PATH=./tmp/dev.db SEED_FIXTURES=server/testdata/fixtures/catalog.json ./bin/rgr
+
+uat:
+	cd e2e && npx playwright test
+
+clean:
+	rm -rf bin tmp web/build e2e/playwright-report e2e/test-results
