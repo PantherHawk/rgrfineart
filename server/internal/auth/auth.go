@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/rgrfinearts/rgrfinearts/server/internal/catalog"
+	"github.com/pantherhawk/rgrfineart/server/internal/catalog"
 )
 
 var (

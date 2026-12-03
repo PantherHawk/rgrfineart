@@ -11,9 +11,9 @@ import (
 
 	_ "modernc.org/sqlite" // registers the "sqlite" driver
 
-	"github.com/rgrfinearts/rgrfinearts/server/internal/catalog"
-	"github.com/rgrfinearts/rgrfinearts/server/internal/seo"
-	"github.com/rgrfinearts/rgrfinearts/server/internal/web"
+	"github.com/pantherhawk/rgrfineart/server/internal/catalog"
+	"github.com/pantherhawk/rgrfineart/server/internal/seo"
+	"github.com/pantherhawk/rgrfineart/server/internal/web"
 )
 
 var ErrNotImplemented = errors.New("not implemented")

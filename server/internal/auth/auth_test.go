@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rgrfinearts/rgrfinearts/server/internal/catalog"
+	"github.com/pantherhawk/rgrfineart/server/internal/catalog"
 )
 
 var now = time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)

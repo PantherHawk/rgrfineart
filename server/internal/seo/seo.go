@@ -5,7 +5,7 @@ package seo
 import (
 	"time"
 
-	"github.com/rgrfinearts/rgrfinearts/server/internal/catalog"
+	"github.com/pantherhawk/rgrfineart/server/internal/catalog"
 )
 
 type Env string

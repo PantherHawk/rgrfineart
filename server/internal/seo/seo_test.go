@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rgrfinearts/rgrfinearts/server/internal/catalog"
+	"github.com/pantherhawk/rgrfineart/server/internal/catalog"
 )
 
 const base = "https://rgrfinearts20.fly.dev"

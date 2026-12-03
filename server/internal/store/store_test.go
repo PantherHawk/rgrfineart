@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/rgrfinearts/rgrfinearts/server/internal/catalog"
-	"github.com/rgrfinearts/rgrfinearts/server/internal/web"
+	"github.com/pantherhawk/rgrfineart/server/internal/catalog"
+	"github.com/pantherhawk/rgrfineart/server/internal/web"
 )
 
 var (

@@ -23,9 +23,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/rgrfinearts/rgrfinearts/server/internal/seo"
-	"github.com/rgrfinearts/rgrfinearts/server/internal/store"
-	"github.com/rgrfinearts/rgrfinearts/server/internal/web"
+	"github.com/pantherhawk/rgrfineart/server/internal/seo"
+	"github.com/pantherhawk/rgrfineart/server/internal/store"
+	"github.com/pantherhawk/rgrfineart/server/internal/web"
 )
 
 func env(k, def string) string {

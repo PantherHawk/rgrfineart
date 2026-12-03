@@ -7,9 +7,9 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/rgrfinearts/rgrfinearts/server/internal/auth"
-	"github.com/rgrfinearts/rgrfinearts/server/internal/catalog"
-	"github.com/rgrfinearts/rgrfinearts/server/internal/seo"
+	"github.com/pantherhawk/rgrfineart/server/internal/auth"
+	"github.com/pantherhawk/rgrfineart/server/internal/catalog"
+	"github.com/pantherhawk/rgrfineart/server/internal/seo"
 )
 
 var ErrNotFound = errors.New("not found")
