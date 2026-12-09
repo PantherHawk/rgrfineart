@@ -29,6 +29,7 @@ jobs:
 
       - name: Start app with sample data
         run: |
+          SESSION_KEY="$(openssl rand -base64 32)"
           docker run -d --name rgr -p 8080:8080 \
             -e APP_ENV=test \
             -e BASE_URL=http://localhost:8080 \
@@ -36,9 +37,9 @@ jobs:
             -e DB_PATH=/tmp/uat.db \
             -e SEED_FIXTURES=/app/fixtures/catalog.json \
             -e ADMIN_EMAILS=owner@rgrfinearts.test \
-            -e SESSION_KEY=$(openssl rand -base64 32) \
+            -e SESSION_KEY="$SESSION_KEY" \
             rgr:uat
-          for i in $(seq 1 30); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
+          for _ in $(seq 1 30); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
           docker logs rgr | tail -20
 
       - uses: actions/setup-node@v5

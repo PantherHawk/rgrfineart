@@ -12,7 +12,7 @@ RUN gleam build --target javascript
 # ---- server: Go ---------------------------------------------------------------
 FROM golang:1.26-alpine AS gobuild
 WORKDIR /src/server
-COPY server/go.mod server/go.sum ./
+COPY server/go.mod server/go.sum* ./
 RUN go mod download
 COPY server/ ./
 ARG TAGS=""
@@ -23,7 +23,7 @@ FROM litestream/litestream:0.3 AS litestream
 # ---- uat: test-only image with the fake sign-in provider ---------------------
 FROM golang:1.26-alpine AS uatbuild
 WORKDIR /src/server
-COPY server/go.mod server/go.sum ./
+COPY server/go.mod server/go.sum* ./
 RUN go mod download
 COPY server/ ./
 RUN CGO_ENABLED=0 go build -tags devauth -trimpath -o /out/rgr ./cmd/rgr

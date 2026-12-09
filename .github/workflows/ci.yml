@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
+          cache-dependency-path: server/go.*
       - name: gofmt
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go vet ./...
@@ -101,8 +101,11 @@ jobs:
             echo "::error::devauth in the production image stage"; exit 1
           fi
           # Deploy configs must build the prod target only
-          grep -q 'build-target = "prod"' fly.toml && grep -q 'build-target = "prod"' fly.staging.toml \
-            || { echo "::error::fly configs must use build-target prod"; exit 1; }
+          for f in fly.toml fly.staging.toml; do
+            if ! grep -q 'build-target = "prod"' "$f"; then
+              echo "::error::$f must use build-target prod"; exit 1
+            fi
+          done
           if grep -nE 'devauth|target uat' fly*.toml .github/workflows/deploy-*.yml; then
             echo "::error::devauth referenced in a deploy path"; exit 1
           fi

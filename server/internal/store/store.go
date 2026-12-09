@@ -1,6 +1,9 @@
 // Package store is the SQLite repository (modernc.org/sqlite, pure Go, FTS5).
 // It implements web.Catalog plus the write paths used by admin, auth and
 // inquiries. See docs/DESIGN.md §4 and §10. M1: stubs.
+//
+// M2 adds the blank import `_ "modernc.org/sqlite"` (and go.sum); it is left out
+// here so the stub tree builds with zero third-party dependencies.
 package store
 
 import (
@@ -8,8 +11,6 @@ import (
 	"database/sql"
 	"errors"
 	"time"
-
-	_ "modernc.org/sqlite" // registers the "sqlite" driver
 
 	"github.com/pantherhawk/rgrfineart/server/internal/catalog"
 	"github.com/pantherhawk/rgrfineart/server/internal/seo"
