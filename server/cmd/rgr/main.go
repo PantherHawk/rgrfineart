@@ -45,7 +45,7 @@ func main() {
 		log.Error("open store", "err", err)
 		os.Exit(1)
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 	if fx := os.Getenv("SEED_FIXTURES"); fx != "" {
 		if err := st.LoadFixtures(ctx, fx); err != nil {
 			log.Error("seed", "err", err)

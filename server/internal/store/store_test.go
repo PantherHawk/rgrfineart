@@ -66,7 +66,7 @@ func TestMigrationsAreIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s2.Close()
+	defer func() { _ = s2.Close() }()
 	v2, _ := s2.SchemaVersion(ctx)
 	if v1 == 0 || v1 != v2 {
 		t.Errorf("schema versions %d → %d", v1, v2)
