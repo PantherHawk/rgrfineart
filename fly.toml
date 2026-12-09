@@ -1,0 +1,36 @@
+# Production: https://rgrfinearts.com (always on, ≈ $2.19/month + volume)
+app = "rgrfinearts"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+  build-target = "prod"
+
+[env]
+  APP_ENV = "production"
+  BASE_URL = "https://rgrfinearts.com"
+  DB_PATH = "/data/rgr.db"
+  PORT = "8080"
+
+[[mounts]]
+  source = "rgr_data"
+  destination = "/data"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
