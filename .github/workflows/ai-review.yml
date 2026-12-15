@@ -31,7 +31,12 @@ jobs:
         env:
           K: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          if [ -z "$K" ]; then echo "present=false" >> "$GITHUB_OUTPUT"; echo "::warning::ANTHROPIC_API_KEY not set; skipping AI review"; else echo "present=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -z "$K" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::ANTHROPIC_API_KEY not set; skipping AI review"
+            echo "### ⚠️ AI review did NOT run" >> "$GITHUB_STEP_SUMMARY"
+            echo "The \`ANTHROPIC_API_KEY\` repo secret is not set, so this green check means nothing. Add the secret, then re-run." >> "$GITHUB_STEP_SUMMARY"
+          else echo "present=true" >> "$GITHUB_OUTPUT"; fi
       - uses: anthropics/claude-code-action@v1
         if: steps.key.outputs.present == 'true'
         with:

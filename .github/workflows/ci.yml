@@ -39,7 +39,7 @@ jobs:
         run: |
           go tool cover -func=coverage.out | tail -1 >> "$GITHUB_STEP_SUMMARY" || true
       - name: govulncheck
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 
   gleam:
     name: Gleam — format & test
@@ -78,7 +78,8 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx eslint .
       - run: npx playwright test --list > /dev/null
-      - run: npm audit --omit=dev --audit-level=high
+      # Everything in e2e is a devDependency, so --omit=dev would audit nothing.
+      - run: npm audit --audit-level=high
 
   hygiene:
     name: Workflows & secrets
@@ -89,7 +90,7 @@ jobs:
           fetch-depth: 0
       - name: actionlint
         run: |
-          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
+          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
           ./actionlint -color
       - uses: gitleaks/gitleaks-action@v2
         env:
@@ -109,3 +110,29 @@ jobs:
           if grep -nE 'devauth|target uat' fly*.toml .github/workflows/deploy-*.yml; then
             echo "::error::devauth referenced in a deploy path"; exit 1
           fi
+
+  docker:
+    name: Docker — build prod and uat images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      # Catches bad base-image tags and a broken entrypoint before deploy (M8).
+      - name: Build prod image
+        run: docker buildx build --load --target prod -t rgr:prod .
+      - name: Build uat image
+        run: docker buildx build --load --target uat -t rgr:uat .
+      - name: prod image has the expected binaries
+        run: |
+          docker run --rm --entrypoint /bin/sh rgr:prod -c 'test -x /app/run.sh && test -x /app/litestream && test -x /app/rgr'
+      - name: prod app runs unprivileged and can write the volume
+        run: |
+          vol=$(mktemp -d)
+          # Simulate Fly's root-owned volume, then do what run.sh does: chown, drop, write.
+          docker run --rm -v "$vol:/data" --entrypoint /bin/sh rgr:prod -c '
+            set -e
+            chown -R rgr:rgr /data
+            test "$(su-exec rgr:rgr id -u)" != "0"
+            su-exec rgr:rgr sh -c "touch /data/probe && test -w /data/probe"
+            ! su-exec rgr:rgr sh -c "touch /etc/should-fail" 2>/dev/null'
+          sudo rm -rf "$vol"

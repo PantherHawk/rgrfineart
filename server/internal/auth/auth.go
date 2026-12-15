@@ -99,6 +99,16 @@ func SameOrigin(r *http.Request, baseURL string) bool { return false }
 // SessionCookieFor builds the Set-Cookie for a new session.
 func SessionCookieFor(raw string, expires time.Time) *http.Cookie { return nil }
 
+// StateCookieName is the cookie holding the sealed OIDC flow state.
+const StateCookieName = "__Host-rgr_oidc"
+
+// StateCookie is the short-lived cookie that carries the sealed OIDC flow state
+// between /signin and the provider callback. Google calls back with a GET
+// (SameSite=Lax is enough). Sign in with Apple, when asked for name/email,
+// must use response_mode=form_post, so the callback is a cross-site POST and
+// the cookie needs SameSite=None; Secure to be sent at all.
+func StateCookie(sealed, provider string) *http.Cookie { return nil }
+
 // Claims are the verified ID-token claims we use.
 type Claims struct {
 	Provider      string

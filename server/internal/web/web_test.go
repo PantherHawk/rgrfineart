@@ -22,15 +22,26 @@ import (
 
 type fixture struct {
 	Artists []struct {
-		Slug, SortName, DisplayName, Nationality, Bio, LegacyPath string
-		Born, Died                                                *int
+		Slug        string `json:"slug"`
+		SortName    string `json:"sort_name"`
+		DisplayName string `json:"display_name"`
+		Nationality string `json:"nationality"`
+		Bio         string `json:"bio"`
+		LegacyPath  string `json:"legacy_path"`
+		Born, Died  *int
 	} `json:"artists"`
 	Artworks []struct {
-		Slug, Artist, Title, Medium, Category, Status, LegacyPath string
-		DateText                                                  string `json:"date_text"`
-		Year                                                      *int
-		PriceCents                                                *int64 `json:"price_cents"`
-		Subjects                                                  []string
+		Slug       string   `json:"slug"`
+		Artist     string   `json:"artist"`
+		Title      string   `json:"title"`
+		Medium     string   `json:"medium"`
+		Category   string   `json:"category"`
+		Status     string   `json:"status"`
+		LegacyPath string   `json:"legacy_path"`
+		DateText   string   `json:"date_text"`
+		Year       *int     `json:"year"`
+		PriceCents *int64   `json:"price_cents"`
+		Subjects   []string `json:"subjects"`
 	} `json:"artworks"`
 }
 
@@ -113,6 +124,11 @@ func (s fakeSessions) Lookup(_ context.Context, raw string) (auth.Session, error
 	return auth.Session{}, errors.New("no session")
 }
 
+type fakeFavorites struct{}
+
+func (fakeFavorites) Add(context.Context, int64, string) error    { return nil }
+func (fakeFavorites) Remove(context.Context, int64, string) error { return nil }
+
 const (
 	collectorTok = "collector-token"
 	adminTok     = "admin-token"
@@ -122,8 +138,9 @@ func newServer(t *testing.T, env seo.Env) http.Handler {
 	t.Helper()
 	exp := time.Now().Add(time.Hour)
 	return New(Deps{
-		Config:  Config{Env: env, BaseURL: "https://rgrfinearts20.fly.dev", ImgBase: "https://img.example"},
-		Catalog: loadFake(t),
+		Config:    Config{Env: env, BaseURL: "https://rgrfinearts20.fly.dev", ImgBase: "https://img.example"},
+		Catalog:   loadFake(t),
+		Favorites: fakeFavorites{},
 		Sessions: fakeSessions{
 			collectorTok: {UserID: 7, Role: catalog.RoleCollector, CSRF: "csrf-c", ExpiresAt: exp},
 			adminTok:     {UserID: 1, Role: catalog.RoleAdmin, CSRF: "csrf-a", ExpiresAt: exp},
@@ -323,6 +340,26 @@ func TestCSRFOnStateChanges(t *testing.T) {
 	evil := map[string]string{"Origin": "https://evil.example", "X-CSRF-Token": "csrf-c"}
 	if r := do(t, h, "POST", "/api/favorites/close-quarters", collectorTok, evil); r.code != http.StatusForbidden {
 		t.Errorf("cross-origin → 403, got %d", r.code)
+	}
+}
+
+// Sign in with Apple posts its callback cross-site (response_mode=form_post).
+// The CSRF/Origin layer must not reject it; the sealed state decides instead.
+// With no valid state the answer is 400, never the 403 reserved for CSRF.
+func TestAppleFormPostCallbackIsNotCSRFBlocked(t *testing.T) {
+	h := newServer(t, seo.EnvProd)
+	hdr := map[string]string{
+		"Origin":         "https://appleid.apple.com",
+		"Sec-Fetch-Site": "cross-site",
+		"Content-Type":   "application/x-www-form-urlencoded",
+	}
+	r := do(t, h, "POST", "/auth/apple/callback", "", hdr)
+	if r.code != http.StatusBadRequest {
+		t.Errorf("apple callback with no valid state → 400, got %d", r.code)
+	}
+	// Everything else stays protected: a cross-site POST elsewhere is still refused.
+	if r := do(t, h, "POST", "/api/favorites/close-quarters", collectorTok, hdr); r.code != http.StatusForbidden {
+		t.Errorf("cross-site POST to /api → 403, got %d", r.code)
 	}
 }
 

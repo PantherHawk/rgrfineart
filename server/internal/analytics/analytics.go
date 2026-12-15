@@ -32,8 +32,10 @@ func Device(userAgent string) string { return "" }
 // /api, /admin, /static, /img, /healthz, assets, or prefetches.
 func ShouldRecord(r *http.Request) bool { return false }
 
-// ClientIP returns Fly-Client-IP, else CF-Connecting-IP, else RemoteAddr host.
-// Only trusted when trustProxy is true (production behind Fly/Cloudflare).
+// ClientIP returns CF-Connecting-IP (the real visitor behind Cloudflare), else
+// Fly-Client-IP (direct to Fly, or staging), else the RemoteAddr host.
+// Fly-Client-IP is Cloudflare's address when traffic is proxied, so it must
+// come second. Headers are only trusted when trustProxy is true.
 func ClientIP(r *http.Request, trustProxy bool) string { return "" }
 
 // ReferrerHost returns the host of an external referrer, "" for same-site or none.

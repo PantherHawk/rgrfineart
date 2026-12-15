@@ -18,7 +18,9 @@ COPY server/ ./
 ARG TAGS=""
 RUN CGO_ENABLED=0 go build -tags "${TAGS}" -trimpath -ldflags="-s -w" -o /out/rgr ./cmd/rgr
 
-FROM litestream/litestream:0.3 AS litestream
+# Pinned to 0.3.x: `restore -if-db-not-exists -if-replica-exists` is what run.sh uses.
+# (`replicate -restore-if-db-not-exists` only exists from 0.5.6.)
+FROM litestream/litestream:0.3.13 AS litestream
 
 # ---- uat: test-only image with the fake sign-in provider ---------------------
 FROM golang:1.26-alpine AS uatbuild
@@ -35,11 +37,17 @@ EXPOSE 8080
 ENTRYPOINT ["/app/rgr"]
 
 # ---- production (default target) ---------------------------------------------
-FROM gcr.io/distroless/static-debian12:nonroot AS prod
+# Alpine, not distroless: the entrypoint needs a shell to restore before replicating.
+# Fly mounts /data root-owned, so run.sh starts as root only to chown the volume,
+# then re-execs itself as the unprivileged `rgr` user (via su-exec) before it
+# restores, replicates, or serves anything.
+FROM alpine:3.22 AS prod
+RUN apk add --no-cache ca-certificates tzdata su-exec \
+ && addgroup -S rgr && adduser -S -G rgr -H -h /data rgr
 COPY --from=gobuild /out/rgr /app/rgr
 COPY --from=litestream /usr/local/bin/litestream /app/litestream
 COPY litestream.yml /etc/litestream.yml
+COPY server/testdata/fixtures /app/fixtures
+COPY deploy/run.sh /app/run.sh
 EXPOSE 8080
-USER nonroot:nonroot
-# Litestream restores the DB if missing, then supervises the app and streams WAL to R2.
-ENTRYPOINT ["/app/litestream", "replicate", "-exec", "/app/rgr"]
+ENTRYPOINT ["/app/run.sh"]

@@ -126,8 +126,13 @@ func TestShouldRecord(t *testing.T) {
 func TestClientIP(t *testing.T) {
 	r := req("GET", "/", map[string]string{"Fly-Client-IP": "198.51.100.1", "CF-Connecting-IP": "198.51.100.2"})
 	r.RemoteAddr = "10.0.0.5:1234"
-	if got := ClientIP(r, true); got != "198.51.100.1" {
-		t.Errorf("trusted: %q", got)
+	if got := ClientIP(r, true); got != "198.51.100.2" {
+		t.Errorf("behind Cloudflare the visitor is CF-Connecting-IP, got %q", got)
+	}
+	flyOnly := req("GET", "/", map[string]string{"Fly-Client-IP": "198.51.100.1"})
+	flyOnly.RemoteAddr = "10.0.0.5:1234"
+	if got := ClientIP(flyOnly, true); got != "198.51.100.1" {
+		t.Errorf("direct to Fly uses Fly-Client-IP, got %q", got)
 	}
 	if got := ClientIP(r, false); got != "10.0.0.5" {
 		t.Errorf("untrusted must ignore headers: %q", got)
