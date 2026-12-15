@@ -10,7 +10,7 @@ RUN gleam build --target javascript
 # M5: bundle + minify build/dev/javascript into server/internal/web/static/islands.<hash>.js
 
 # ---- server: Go ---------------------------------------------------------------
-FROM golang:1.26-alpine AS gobuild
+FROM golang:1.27-alpine AS gobuild
 WORKDIR /src/server
 COPY server/go.mod server/go.sum* ./
 RUN go mod download
@@ -23,7 +23,7 @@ RUN CGO_ENABLED=0 go build -tags "${TAGS}" -trimpath -ldflags="-s -w" -o /out/rg
 FROM litestream/litestream:0.3.13 AS litestream
 
 # ---- uat: test-only image with the fake sign-in provider ---------------------
-FROM golang:1.26-alpine AS uatbuild
+FROM golang:1.27-alpine AS uatbuild
 WORKDIR /src/server
 COPY server/go.mod server/go.sum* ./
 RUN go mod download
