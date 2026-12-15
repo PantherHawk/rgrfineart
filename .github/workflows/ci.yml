@@ -125,3 +125,14 @@ jobs:
       - name: prod image has the expected binaries
         run: |
           docker run --rm --entrypoint /bin/sh rgr:prod -c 'test -x /app/run.sh && test -x /app/litestream && test -x /app/rgr'
+      - name: prod app runs unprivileged and can write the volume
+        run: |
+          vol=$(mktemp -d)
+          # Simulate Fly's root-owned volume, then do what run.sh does: chown, drop, write.
+          docker run --rm -v "$vol:/data" --entrypoint /bin/sh rgr:prod -c '
+            set -e
+            chown -R rgr:rgr /data
+            test "$(su-exec rgr:rgr id -u)" != "0"
+            su-exec rgr:rgr sh -c "touch /data/probe && test -w /data/probe"
+            ! su-exec rgr:rgr sh -c "touch /etc/should-fail" 2>/dev/null'
+          sudo rm -rf "$vol"

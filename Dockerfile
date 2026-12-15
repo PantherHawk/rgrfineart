@@ -38,9 +38,12 @@ ENTRYPOINT ["/app/rgr"]
 
 # ---- production (default target) ---------------------------------------------
 # Alpine, not distroless: the entrypoint needs a shell to restore before replicating.
-# Fly mounts /data root-owned, so the container runs as root inside the Firecracker VM.
+# Fly mounts /data root-owned, so run.sh starts as root only to chown the volume,
+# then re-execs itself as the unprivileged `rgr` user (via su-exec) before it
+# restores, replicates, or serves anything.
 FROM alpine:3.22 AS prod
-RUN apk add --no-cache ca-certificates tzdata
+RUN apk add --no-cache ca-certificates tzdata su-exec \
+ && addgroup -S rgr && adduser -S -G rgr -H -h /data rgr
 COPY --from=gobuild /out/rgr /app/rgr
 COPY --from=litestream /usr/local/bin/litestream /app/litestream
 COPY litestream.yml /etc/litestream.yml

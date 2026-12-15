@@ -1,7 +1,15 @@
 #!/bin/sh
 # Production entrypoint: restore the SQLite DB from R2 if the volume is empty,
 # then run the app under Litestream, which streams WAL changes back to R2.
+#
+# Starts as root only to fix ownership of the Fly volume (mounted root-owned),
+# then drops to the unprivileged `rgr` user. Everything below runs as `rgr`.
 set -eu
+
+if [ "$(id -u)" = "0" ]; then
+  chown -R rgr:rgr /data
+  exec su-exec rgr:rgr "$0" "$@"
+fi
 
 DB="${DB_PATH:-/data/rgr.db}"
 
