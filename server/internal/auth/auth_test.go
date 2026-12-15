@@ -189,3 +189,25 @@ func TestSessionCookieAttributes(t *testing.T) {
 		t.Error("must use __Host- prefix")
 	}
 }
+
+func TestStateCookieAttributes(t *testing.T) {
+	g := StateCookie("sealed", "google")
+	a := StateCookie("sealed", "apple")
+	if g == nil || a == nil {
+		t.Fatal("nil cookie")
+	}
+	for _, c := range []*http.Cookie{g, a} {
+		if c.Name != StateCookieName || !strings.HasPrefix(c.Name, "__Host-") || !c.Secure || !c.HttpOnly || c.Path != "/" || c.Domain != "" {
+			t.Errorf("state cookie attributes wrong: %+v", c)
+		}
+		if c.MaxAge <= 0 || c.MaxAge > 600 {
+			t.Errorf("state cookie must be short-lived (<=10 min), MaxAge=%d", c.MaxAge)
+		}
+	}
+	if g.SameSite != http.SameSiteLaxMode {
+		t.Errorf("google callback is a top-level GET, Lax suffices: %v", g.SameSite)
+	}
+	if a.SameSite != http.SameSiteNoneMode {
+		t.Errorf("apple form_post callback is a cross-site POST, needs SameSite=None: %v", a.SameSite)
+	}
+}

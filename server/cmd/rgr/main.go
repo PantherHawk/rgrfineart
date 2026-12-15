@@ -11,7 +11,8 @@
 //	GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET
 //	APPLE_CLIENT_ID / APPLE_TEAM_ID / APPLE_KEY_ID / APPLE_PRIVATE_KEY
 //	RESEND_API_KEY / NOTIFY_EMAIL / BUTTONDOWN_API_KEY / TURNSTILE_SECRET
-//	SEED_FIXTURES  path to fixtures JSON (dev/test only)
+//	TRUST_PROXY    1 = trust CF-Connecting-IP / Fly-Client-IP (set on Fly only)
+//	SEED_FIXTURES  path to fixtures JSON (any env except production)
 package main
 
 import (
@@ -47,6 +48,10 @@ func main() {
 	}
 	defer func() { _ = st.Close() }()
 	if fx := os.Getenv("SEED_FIXTURES"); fx != "" {
+		if env("APP_ENV", "dev") == "production" {
+			log.Error("SEED_FIXTURES must not be set in production")
+			os.Exit(1)
+		}
 		if err := st.LoadFixtures(ctx, fx); err != nil {
 			log.Error("seed", "err", err)
 			os.Exit(1)

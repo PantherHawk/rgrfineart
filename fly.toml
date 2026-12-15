@@ -11,6 +11,7 @@ primary_region = "iad"
   BASE_URL = "https://rgrfinearts.com"
   DB_PATH = "/data/rgr.db"
   PORT = "8080"
+  TRUST_PROXY = "1"
 
 [[mounts]]
   source = "rgr_data"

@@ -11,6 +11,9 @@ primary_region = "iad"
   BASE_URL = "https://rgrfinearts20.fly.dev"
   DB_PATH = "/data/rgr.db"
   PORT = "8080"
+  TRUST_PROXY = "1"
+  # Staging serves the small sample catalogue so post-deploy UAT has works to browse.
+  SEED_FIXTURES = "/app/fixtures/catalog.json"
 
 [[mounts]]
   source = "rgr_data"

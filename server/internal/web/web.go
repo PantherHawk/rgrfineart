@@ -42,6 +42,12 @@ type Sessions interface {
 	Lookup(ctx context.Context, rawToken string) (auth.Session, error)
 }
 
+// Favorites is the signed-in collector's saved works.
+type Favorites interface {
+	Add(ctx context.Context, userID int64, slug string) error
+	Remove(ctx context.Context, userID int64, slug string) error
+}
+
 type Config struct {
 	Env     seo.Env
 	BaseURL string // e.g. https://rgrfinearts20.fly.dev
@@ -49,9 +55,10 @@ type Config struct {
 }
 
 type Deps struct {
-	Config   Config
-	Catalog  Catalog
-	Sessions Sessions
+	Config    Config
+	Catalog   Catalog
+	Sessions  Sessions
+	Favorites Favorites
 }
 
 // New returns the root handler with all middleware applied.

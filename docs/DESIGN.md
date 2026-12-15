@@ -237,6 +237,7 @@ Signed-in HTML is never cached at the CDN: the server sets `Cache-Control: priva
 - **Protocol:** OpenID Connect authorization-code flow with **PKCE** and `state` + `nonce`, for Google and Sign in with Apple. Library: `golang.org/x/oauth2` + `github.com/coreos/go-oidc/v3`.
 - **Account linking:** `identities(provider, subject)` → `users`. A new identity with a **verified** email matching an existing user links to it; unverified emails never link and never grant admin.
 - **Roles:** `collector` (anyone who signs in) and `admin` (email in the `ADMIN_EMAILS` allow-list secret **and** `email_verified=true`). The role is re-evaluated at every sign-in, so removing an email from the list revokes admin on the next session.
+- **Sign in with Apple callback:** Apple only returns name and email with `response_mode=form_post`, so its callback is a **cross-site POST** to `/auth/apple/callback`. Consequences, all deliberate: (1) the short-lived (≤ 10 min) flow-state cookie `__Host-rgr_oidc` is `SameSite=None; Secure; HttpOnly` for Apple and `Lax` for Google; (2) the callback is the one route exempt from the `Origin`/`Sec-Fetch-Site` check, because the sealed state (HMAC, expiry, nonce, PKCE verifier) is what authenticates it and a bad or missing state is a `400`; (3) the session cookie is set on the response and stays `SameSite=Lax`, since the redirect that follows is a normal top-level navigation. Apple sends the user's name only on the first authorization, so we store it then.
 - **Sessions:** 32 random bytes → cookie `__Host-rgr_s` (`Secure; HttpOnly; SameSite=Lax; Path=/`). Only the SHA-256 hash is stored. 30-day sliding expiry for collectors; 12 h absolute for admins. Sign-out deletes the row.
 - **CSRF:** per-session token required on every non-GET request (header `X-CSRF-Token` or form field), plus an `Origin`/`Sec-Fetch-Site` check.
 - **Test-only auth:** a fake OIDC provider exists **only** under the `devauth` build tag. The production Docker build does not set the tag, and a test asserts that the production binary exposes no `/auth/dev` route.
@@ -252,8 +253,8 @@ Signed-in HTML is never cached at the CDN: the server sets `Cache-Control: priva
 | Abuse | Per-IP token bucket on `/api/inquiries`, `/signin`, `/search` (in-memory; fine for one machine); Cloudflare Turnstile (free) on inquiry and newsletter forms; honeypot field |
 | Uploads | Admin only; 40 MB cap; magic-byte check (JPEG/PNG/TIFF/WebP); decoded and **re-encoded** (strips EXIF/GPS); stored under a content-hash key |
 | Secrets | Fly secrets / GitHub encrypted secrets only; `gitleaks` in CI |
-| Supply chain | Dependabot; `govulncheck`; `npm audit --omit=dev`; CodeQL; actions pinned to major versions now, switched to commit SHAs in M8; minimal distroless runtime image, non-root user |
-| Backups | Litestream continuous to R2; daily snapshot retention 30 days; restore tested in CI weekly |
+| Supply chain | Dependabot; `govulncheck`; `npm audit` (all e2e packages are dev dependencies); CodeQL; actions pinned to major versions now, switched to commit SHAs in M8; minimal Alpine runtime image (a shell is needed for the Litestream restore step; Fly mounts volumes root-owned, so it runs as root inside the Firecracker VM). Moving to a non-root user with `su-exec` is a tracked hardening follow-up |
+| Backups | Litestream (pinned **0.3.x**) continuous to R2; daily snapshot retention 30 days. `deploy/run.sh` runs `litestream restore -if-db-not-exists -if-replica-exists` before `replicate -exec`, so an empty volume is rebuilt from R2 on boot (plain `replicate -exec` does **not** restore; `replicate -restore-if-db-not-exists` only exists from 0.5.6). Restore tested in CI weekly |
 | Privacy | Raw IPs never stored (see §11); inquiry data deletable from admin |
 
 ## 8. Visual design
@@ -295,6 +296,8 @@ SQLite FTS5 handles text search (porter stemming, prefix matching, `bm25` rankin
 
 **Anonymous visitors (cookie-free, à la Plausible):**
 `visitor = hex(sha256(daily_salt || ip || user_agent || host))[:16]`. The salt rotates every 24 h and the old one is deleted, so no one can correlate visitors across days or recover an IP. No cookies or local storage are used, so no consent banner is needed.
+
+**Which IP:** behind Cloudflare, `Fly-Client-IP` is Cloudflare's edge address, so the real visitor is `CF-Connecting-IP`. The server reads `CF-Connecting-IP` first, then `Fly-Client-IP` (staging, which is not proxied), then the socket address. Proxy headers are trusted only when `TRUST_PROXY=1` (set in the Fly configs), because anyone can forge them otherwise. Rate limits use the same function.
 - Recorded server-side in middleware for HTML GETs (no JS beacon, so ad-blockers don't skew it). Each row stores path, referrer host, coarse device class (mobile/tablet/desktop from the UA), and country (from Cloudflare's `CF-IPCountry` header).
 - Bots are excluded with a UA deny-list, `Sec-Purpose: prefetch`, and HEAD requests. Bots are counted separately so you can see crawler activity (for SEO).
 - Rollup to `pageviews_daily` runs nightly. Raw rows are kept for 90 days.

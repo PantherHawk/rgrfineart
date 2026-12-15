@@ -30,10 +30,13 @@ test.describe("Search-engine crawler", () => {
 
   test("robots.txt fits the environment", async ({ request }) => {
     const txt = await (await request.get("/robots.txt")).text();
-    if (remote || process.env.EXPECT_ENV === "staging") {
-      expect(txt).toMatch(/Disallow: \/\s*$/m);
-    } else {
+    // Only production is crawlable; dev, test and staging disallow everything
+    // (the production robots + Sitemap line is covered by the seo unit tests).
+    if (process.env.EXPECT_ENV === "production") {
       expect(txt).toContain("Sitemap:");
+      expect(txt).not.toMatch(/Disallow: \/\s*$/m);
+    } else {
+      expect(txt).toMatch(/Disallow: \/\s*$/m);
     }
   });
 
