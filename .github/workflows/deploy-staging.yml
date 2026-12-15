@@ -19,7 +19,7 @@ jobs:
       name: staging
       url: https://rgrfinearts20.fly.dev
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: superfly/flyctl-actions/setup-flyctl@master
       - name: Deploy
         run: flyctl deploy --config fly.staging.toml --remote-only --wait-timeout 300
@@ -30,8 +30,8 @@ jobs:
     needs: deploy
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -44,7 +44,7 @@ jobs:
           BASE_URL: https://rgrfinearts20.fly.dev
           UAT_REMOTE: "1"
         run: npx playwright test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: uat-staging-report
