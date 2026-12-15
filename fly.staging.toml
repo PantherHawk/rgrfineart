@@ -1,0 +1,36 @@
+# Staging: https://rgrfinearts20.fly.dev  (auto-stops when idle, < $1/month)
+app = "rgrfinearts20"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+  build-target = "prod"
+
+[env]
+  APP_ENV = "staging"
+  BASE_URL = "https://rgrfinearts20.fly.dev"
+  DB_PATH = "/data/rgr.db"
+  PORT = "8080"
+
+[[mounts]]
+  source = "rgr_data"
+  destination = "/data"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

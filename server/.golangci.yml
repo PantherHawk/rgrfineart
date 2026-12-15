@@ -1,0 +1,27 @@
+version: "2"
+linters:
+  enable:
+    - bodyclose
+    - errorlint
+    - gosec
+    - misspell
+    - noctx
+    - revive
+    - unconvert
+    - unparam
+  settings:
+    gosec:
+      excludes: [G104]
+  exclusions:
+    rules:
+      # httptest.NewRequest without a context is idiomatic in tests.
+      - path: _test\.go
+        linters: [gosec, unparam, noctx]
+      # This is an application, not a library: no doc comment required on every exported name.
+      - linters: [revive]
+        text: "exported"
+      # TEMPORARY (M1): stubs ignore their parameters. Delete this rule as M2–M7 implement each package.
+      - linters: [revive]
+        text: "unused-parameter"
+formatters:
+  enable: [gofmt, goimports]
