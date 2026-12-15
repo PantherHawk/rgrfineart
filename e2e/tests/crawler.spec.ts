@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-const remote = process.env.UAT_REMOTE === "1";
 
 test.describe("Search-engine crawler", () => {
   test("artwork page has complete, valid metadata", async ({ page }) => {
