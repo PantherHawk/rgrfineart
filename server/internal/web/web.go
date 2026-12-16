@@ -12,7 +12,12 @@ import (
 	"github.com/pantherhawk/rgrfineart/server/internal/seo"
 )
 
-var ErrNotFound = errors.New("not found")
+var (
+	ErrNotFound = errors.New("not found")
+	// ErrSignInRequired is returned for listings that would reveal price
+	// information (price sort, price filter) to a viewer who may not see prices.
+	ErrSignInRequired = errors.New("sign in required")
+)
 
 // Page is one page of listing results.
 type Page struct {

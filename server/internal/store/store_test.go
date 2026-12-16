@@ -236,3 +236,143 @@ func contains(xs []string, x string) bool {
 	}
 	return false
 }
+
+func TestListNeverReturnsPricesToGuests(t *testing.T) {
+	s := seeded(t)
+	for _, a := range list(t, s, "", guest).Items {
+		if a.PriceCents != nil {
+			t.Errorf("guest got a price for %s", a.Slug)
+		}
+	}
+	var sawPrice bool
+	for _, a := range list(t, s, "", collector).Items {
+		if a.Status == catalog.StatusSold && a.PriceCents != nil {
+			t.Errorf("collector got a price for sold work %s", a.Slug)
+		}
+		if a.PriceCents != nil {
+			sawPrice = true
+		}
+	}
+	if !sawPrice {
+		t.Error("collectors should see prices on unsold works")
+	}
+}
+
+func TestGuestPriceFilterIsRejected(t *testing.T) {
+	s := seeded(t)
+	q, _ := url.ParseQuery("price=1000-2500")
+	f, _ := catalog.ParseFilter(q)
+	if _, err := s.List(context.Background(), f, guest); !errors.Is(err, web.ErrSignInRequired) {
+		t.Errorf("price filter must not work for guests (membership leaks price), got %v", err)
+	}
+}
+
+func TestPaginationAndSortOrder(t *testing.T) {
+	s := seeded(t)
+	ctx := context.Background()
+	f := catalog.Filter{Sort: catalog.SortYearAsc, Page: 2, PerPage: 3}
+	p, err := s.List(ctx, f, guest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Total != 7 || len(p.Items) != 3 {
+		t.Fatalf("page 2 of 3: total=%d items=%d", p.Total, len(p.Items))
+	}
+	f.Page, f.PerPage = 1, 7
+	all, _ := s.List(ctx, f, guest)
+	last := all.Items[len(all.Items)-1]
+	if last.Year != nil {
+		t.Errorf("works without a year sort last, got %s with year %d", last.Slug, *last.Year)
+	}
+}
+
+func TestFixtureReloadDoesNotClobberEdits(t *testing.T) {
+	s := seeded(t)
+	ctx := context.Background()
+	if err := s.SetStatus(ctx, "cash-dollars", catalog.StatusSold); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.LoadFixtures(ctx, "../../testdata/fixtures/catalog.json"); err != nil {
+		t.Fatal(err)
+	}
+	a, _, _ := s.Artwork(ctx, "cash-dollars")
+	if a.Status != catalog.StatusSold {
+		t.Errorf("reloading fixtures reverted an edit: %s", a.Status)
+	}
+	if err := s.SetStatus(ctx, "nope", catalog.StatusSold); !errors.Is(err, web.ErrNotFound) {
+		t.Errorf("unknown slug → ErrNotFound, got %v", err)
+	}
+	if err := s.SetStatus(ctx, "cash-dollars", "bogus"); err == nil {
+		t.Error("invalid status must be rejected")
+	}
+}
+
+func TestUpsertUserRoles(t *testing.T) {
+	s := seeded(t)
+	ctx := context.Background()
+	id, err := s.UpsertUser(ctx, "google", "g-1", "owner@example.com", true, "Owner", catalog.RoleAdmin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	role := func() string {
+		var r string
+		_ = s.DB.QueryRowContext(ctx, `SELECT role FROM users WHERE id = ?`, id).Scan(&r)
+		return r
+	}
+	if role() != "admin" {
+		t.Fatalf("role %s", role())
+	}
+	// Removed from the allow-list: next sign-in demotes, and an empty name keeps the old one.
+	if _, err := s.UpsertUser(ctx, "google", "g-1", "owner@example.com", true, "", catalog.RoleCollector); err != nil {
+		t.Fatal(err)
+	}
+	var name string
+	_ = s.DB.QueryRowContext(ctx, `SELECT name FROM users WHERE id = ?`, id).Scan(&name)
+	if role() != "collector" || name != "Owner" {
+		t.Errorf("role=%s name=%q", role(), name)
+	}
+	// An unverified email can never be admin.
+	bad, err := s.UpsertUser(ctx, "apple", "a-x", "evil@example.com", false, "X", catalog.RoleAdmin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r string
+	_ = s.DB.QueryRowContext(ctx, `SELECT role FROM users WHERE id = ?`, bad).Scan(&r)
+	if r != "collector" {
+		t.Errorf("unverified user got role %s", r)
+	}
+	if _, err := s.UpsertUser(ctx, "google", "g-2", "x@example.com", true, "", "root"); err == nil {
+		t.Error("invalid role must be rejected")
+	}
+}
+
+func TestSitemapExcludesPreviewsAndDrafts(t *testing.T) {
+	s := seeded(t)
+	ctx := context.Background()
+	_ = s.SetStatus(ctx, "close-quarters", catalog.StatusPreview)
+	_ = s.SetStatus(ctx, "an-object-of-interest", catalog.StatusDraft)
+	entries, err := s.SitemapEntries(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.Path == "/artworks/close-quarters" || e.Path == "/artworks/an-object-of-interest" {
+			t.Errorf("non-public work in sitemap: %s", e.Path)
+		}
+	}
+	if to, ok, _ := s.Redirect(ctx, "/artworks/an-object-of-interest/"); ok {
+		t.Errorf("drafts must not redirect (would reveal them): %q", to)
+	}
+}
+
+func TestFacetsIgnoreTheirOwnSelection(t *testing.T) {
+	s := seeded(t)
+	p := list(t, s, "artist=barnet-will", guest)
+	counts := map[string]int{}
+	for _, fc := range p.Facets["artist"] {
+		counts[fc.Value] = fc.Count
+	}
+	if counts["bacon-peggy"] != 6 {
+		t.Errorf("selecting one artist should still show the others' counts: %v", counts)
+	}
+}

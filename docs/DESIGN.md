@@ -178,11 +178,15 @@ CREATE TABLE images (
   lqip TEXT NOT NULL DEFAULT ''                          -- tiny base64 blur placeholder
 );
 CREATE VIRTUAL TABLE artworks_fts USING fts5(title, artist, medium, subjects, notes,
-                                             content='', tokenize='porter unicode61');
+                                             content='', contentless_delete=1,   -- re-index a row without its old text
+                                             tokenize='porter unicode61');
 
-CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT '',
+CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL, email_verified INTEGER NOT NULL DEFAULT 0,
+                    name TEXT NOT NULL DEFAULT '',
                     role TEXT NOT NULL CHECK (role IN ('collector','admin')),
                     created_at TEXT NOT NULL, last_seen_at TEXT);
+-- Only verified emails are unique, so an unverified identity can neither collide with nor link to a verified account.
+CREATE UNIQUE INDEX users_verified_email ON users(email) WHERE email_verified = 1;
 CREATE TABLE identities (provider TEXT NOT NULL, subject TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id),
                          PRIMARY KEY (provider, subject));
 CREATE TABLE sessions (id_hash BLOB PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
