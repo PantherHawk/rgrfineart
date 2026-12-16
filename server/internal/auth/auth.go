@@ -5,8 +5,11 @@
 package auth
 
 import (
+	"crypto/subtle"
 	"errors"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/pantherhawk/rgrfineart/server/internal/catalog"
@@ -55,7 +58,7 @@ type Session struct {
 }
 
 // Expired reports whether the session is no longer valid at now.
-func (s Session) Expired(now time.Time) bool { return true }
+func (s Session) Expired(now time.Time) bool { return !now.Before(s.ExpiresAt) }
 
 // Touch extends a collector session (sliding expiry). Admin sessions are
 // absolute and never extended. Returns the new expiry.
@@ -87,14 +90,39 @@ func OpenState(key []byte, sealed string, now time.Time) (FlowState, error) {
 
 // SafeNext returns next if it is a local absolute path (no scheme, no host,
 // no "//" or "/\"), else "/".
-func SafeNext(next string) string { return "" }
+func SafeNext(next string) string {
+	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.HasPrefix(next, "/\\") {
+		return "/"
+	}
+	for _, r := range next {
+		if r < 0x20 || r == 0x7f { // CR/LF/tab would allow header injection or parser tricks
+			return "/"
+		}
+	}
+	return next
+}
 
 // ValidCSRF compares tokens in constant time; empty never matches.
-func ValidCSRF(expected, got string) bool { return false }
+func ValidCSRF(expected, got string) bool {
+	if expected == "" || got == "" {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(expected), []byte(got)) == 1
+}
 
 // SameOrigin checks Origin (or Sec-Fetch-Site when Origin is absent) for
 // state-changing requests.
-func SameOrigin(r *http.Request, baseURL string) bool { return false }
+func SameOrigin(r *http.Request, baseURL string) bool {
+	if origin := r.Header.Get("Origin"); origin != "" {
+		o, err := url.Parse(origin)
+		b, err2 := url.Parse(baseURL)
+		return err == nil && err2 == nil && o.Scheme == b.Scheme && o.Host == b.Host
+	}
+	// No Origin (some same-origin requests omit it): only an explicit
+	// same-origin Fetch Metadata header is acceptable. same-site is not enough,
+	// since a sibling subdomain is a different origin.
+	return r.Header.Get("Sec-Fetch-Site") == "same-origin"
+}
 
 // SessionCookieFor builds the Set-Cookie for a new session.
 func SessionCookieFor(raw string, expires time.Time) *http.Cookie { return nil }

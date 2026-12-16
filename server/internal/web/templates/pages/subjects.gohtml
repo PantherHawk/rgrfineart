@@ -1,0 +1,6 @@
+{{define "content"}}
+<div class="wrap prose" style="max-width:none">
+<h1>Subjects</h1>
+{{if .Subjects}}<ul class="tags">{{range .Subjects}}<li><a href="/subjects/{{.Value}}">{{.Label}} <span class="muted">&nbsp;({{.Count}})</span></a></li>{{end}}</ul>{{else}}<p class="muted">No subjects yet.</p>{{end}}
+</div>
+{{end}}
