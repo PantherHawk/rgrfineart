@@ -1,0 +1,16 @@
+{{define "content"}}
+<div class="wrap prose">
+<h1>{{.Heading}}</h1>
+{{if eq .Slug "about"}}
+<p>Robert Rosenthal began collecting works on paper in 1982 and now buys and sells fine art full time. The gallery focuses on American art of the 19th and 20th centuries, especially the years 1900 to 1950, with a particular fondness for lesser-known artists of the 1930s and 1940s.</p>
+<p>Every work is described as completely as we can: artist, medium, date, dimensions, edition and condition, with references where they exist. If you want to know more about a work, <a href="/contact">please ask</a>.</p>
+{{else if eq .Slug "how-to-purchase"}}
+<p>Browse freely. Prices are shown to signed-in collectors, so <a href="/signin?next=%2Fhow-to-purchase">sign in</a> to see them. Signing in is free and uses your Google or Apple account.</p>
+<p>When you find a work you like, choose <strong>Inquire</strong> on its page, or <a href="/contact">contact us</a>. We will reply with availability, condition details and the arrangements for payment and shipping.</p>
+<p>Works marked <em>On hold</em> are reserved for another collector, and works marked <em>Sold</em> are kept in the catalogue for reference.</p>
+{{else if eq .Slug "sell-to-us"}}
+<p>We buy American fine prints, paintings and works on paper, whether a single piece or a whole collection.</p>
+<p>To start, <a href="/contact">send us a message</a> with the artist, title, medium and size if you know them, and say how you came to own the work. Clear photographs of the front and back help us give you a prompt answer.</p>
+{{end}}
+</div>
+{{end}}

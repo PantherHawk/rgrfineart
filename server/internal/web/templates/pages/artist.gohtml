@@ -1,0 +1,17 @@
+{{define "content"}}
+<div class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/artists">Artists</a></li><li><span aria-current="page">{{.Artist.DisplayName}}</span></li></ol></nav>
+<div class="hero" style="padding-bottom:0"><h1>{{.Artist.DisplayName}}</h1>
+{{if .Caption}}<p>{{.Caption}}</p>{{end}}</div>
+<div class="prose" style="padding-block:0">{{range .Bio}}<p>{{.}}</p>{{end}}</div>
+<section class="section" aria-labelledby="works-h">
+<div class="toolbar"><h2 id="works-h">Works</h2><p data-testid="result-count" role="status" style="margin:0">{{plural .Total "work" "works"}}</p></div>
+{{if .Cards}}<ul class="works">{{range .Cards}}{{template "card" .}}{{end}}</ul>{{else}}<p class="muted">No works available right now.</p>{{end}}
+{{if or .PrevURL .NextURL}}<nav class="pager" aria-label="Pages">
+{{if .PrevURL}}<a class="btn ghost" href="{{.PrevURL}}" rel="prev">Previous</a>{{end}}
+<span class="muted" style="align-self:center">Page {{.Page}} of {{.Pages}}</span>
+{{if .NextURL}}<a class="btn ghost" href="{{.NextURL}}" rel="next">Next</a>{{end}}
+</nav>{{end}}
+</section>
+</div>
+{{end}}

@@ -1,0 +1,17 @@
+{{define "content"}}
+<div class="wrap">
+<section class="hero">
+<h1>Welcome to Robert Rosenthal Fine Arts</h1>
+<p>Fine prints, paintings and works on paper. We specialise in American art of the 19th and 20th centuries, especially 1900 to 1950, including lesser-known artists of the 1930s and 1940s.</p>
+<p><a class="btn" href="/artworks">Browse all works</a></p>
+</section>
+<section class="section" aria-labelledby="recent-h">
+<div class="toolbar"><h2 id="recent-h">Recent Acquisitions</h2><a href="/recent">See all recent acquisitions</a></div>
+{{if .Recent}}<ul class="works">{{range .Recent}}{{template "card" .}}{{end}}</ul>{{else}}<p class="muted">New works are on their way. Please check back soon.</p>{{end}}
+</section>
+{{if .Subjects}}<section class="section" aria-labelledby="subj-h">
+<h2 id="subj-h">Browse by subject</h2>
+<ul class="tags">{{range .Subjects}}<li><a href="/subjects/{{.Value}}">{{.Label}}</a></li>{{end}}</ul>
+</section>{{end}}
+</div>
+{{end}}
