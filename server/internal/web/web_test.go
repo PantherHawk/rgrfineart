@@ -492,3 +492,11 @@ func TestNoJavaScriptOnContentPages(t *testing.T) {
 		}
 	}
 }
+
+func TestArtworkPageKeepsMediumUnique(t *testing.T) {
+	h := newServer(t, seo.EnvProd)
+	body := do(t, h, "GET", "/artworks/country-dressmaking", "", nil).body
+	if n := strings.Count(body, ">Drypoint<"); n != 1 {
+		t.Errorf("medium should appear once on the artwork page, got %d", n)
+	}
+}

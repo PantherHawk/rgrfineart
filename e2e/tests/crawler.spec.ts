@@ -9,7 +9,7 @@ test.describe("Search-engine crawler", () => {
     expect(desc?.length).toBeGreaterThan(50);
     expect(desc!.length).toBeLessThanOrEqual(155);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/artworks\/country-dressmaking$/);
-    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /^https:\/\//);
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /^https?:\/\/\S+\.(png|jpe?g|webp)$/);
 
     const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
     const types = blocks.map((b) => JSON.parse(b)["@type"]);

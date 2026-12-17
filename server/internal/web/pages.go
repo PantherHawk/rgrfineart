@@ -401,7 +401,9 @@ func (s *server) artwork(w http.ResponseWriter, r *http.Request) {
 		artists := map[string]catalog.Artist{artist.Slug: artist}
 		for _, m := range more.Items {
 			if m.Slug != a.Slug && m.ArtistSlug == artist.Slug && len(av.More) < 4 {
-				av.More = append(av.More, s.cardFor(m, artists, v))
+				c := s.cardFor(m, artists, v)
+				c.Detail = "" // keep medium and date unique to the main work on this page
+				av.More = append(av.More, c)
 			}
 		}
 	}
