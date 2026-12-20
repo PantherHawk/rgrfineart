@@ -156,3 +156,15 @@ func TestTitleAndDescription(t *testing.T) {
 		t.Errorf("desc %q", d)
 	}
 }
+
+func TestItemListJSONLD(t *testing.T) {
+	var m map[string]any
+	if err := json.Unmarshal(ItemListJSONLD(base, []Crumb{{"Close Quarters", "/artworks/close-quarters"}, {"Cash Dollars", "/artworks/cash-dollars"}}), &m); err != nil {
+		t.Fatal(err)
+	}
+	items, _ := m["itemListElement"].([]any)
+	first, _ := items[0].(map[string]any)
+	if m["@type"] != "ItemList" || len(items) != 2 || first["url"] != base+"/artworks/close-quarters" || first["position"] != float64(1) {
+		t.Errorf("item list %v", m)
+	}
+}

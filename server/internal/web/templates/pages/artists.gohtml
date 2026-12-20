@@ -1,0 +1,7 @@
+{{define "content"}}
+<div class="wrap prose" style="max-width:none">
+<h1>Artists</h1>
+{{range .Letters}}<section aria-labelledby="l-{{.Letter}}"><h2 id="l-{{.Letter}}">{{.Letter}}</h2>
+<ul class="az">{{range .Artists}}<li><a href="/artists/{{.Slug}}">{{.SortName}}</a>{{if .Count}} <span class="muted">({{.Count}})</span>{{end}}</li>{{end}}</ul></section>{{else}}<p class="muted">No artists yet.</p>{{end}}
+</div>
+{{end}}

@@ -1,0 +1,13 @@
+{{define "content"}}
+<div class="wrap prose">
+<h1>Contact</h1>
+<p>Ask about a work, arrange a purchase, or tell us about something you would like to sell.</p>
+<form method="post" action="/contact" novalidate>
+<input type="hidden" name="artwork" value="{{.Artwork}}">
+<div class="field"><label for="name">Name</label><input id="name" name="name" autocomplete="name"></div>
+<div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email"></div>
+<div class="field"><label for="message">Message</label><textarea id="message" name="message"></textarea></div>
+<button type="submit">Send</button>
+</form>
+</div>
+{{end}}

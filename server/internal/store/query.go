@@ -343,7 +343,7 @@ func (s *Store) facets(ctx context.Context, f catalog.Filter, v catalog.Viewer) 
 		label                                              func(string) string
 	}
 	specs := []spec{
-		{name: "artist", valueExpr: "ar.slug", labelExpr: "ar.display_name", order: "COUNT(*) DESC, ar.sort_name COLLATE NOCASE"},
+		{name: "artist", valueExpr: "ar.slug", labelExpr: "ar.sort_name", order: "COUNT(*) DESC, ar.sort_name COLLATE NOCASE"},
 		{name: "subject", valueExpr: "su.slug", labelExpr: "su.name", order: "COUNT(*) DESC, su.name",
 			join: ` JOIN artwork_subjects xs ON xs.artwork_id = a.id JOIN subjects su ON su.id = xs.subject_id`},
 		{name: "category", valueExpr: "a.category", labelExpr: "a.category", order: "COUNT(*) DESC, a.category",

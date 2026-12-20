@@ -1,0 +1,24 @@
+{{define "content"}}
+<div class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><ol>
+<li><a href="/artworks">Artworks</a></li>
+<li><a href="/artists/{{.Artist.Slug}}">{{.Artist.DisplayName}}</a></li>
+<li><span aria-current="page">{{.Work.Title}}</span></li>
+</ol></nav>
+<article class="artwork">
+<div class="thumb">{{template "img" .Img}}</div>
+<div>
+<h1>{{.Work.Title}}</h1>
+<p class="byline"><a href="/artists/{{.Artist.Slug}}">{{.Caption}}</a></p>
+<p class="price" data-testid="price">{{if .PriceLink}}<a href="{{.SignInURL}}">{{.PriceText}}</a>{{else}}{{.PriceText}}{{end}}</p>
+{{if .OnHold}}<p><span class="badge hold">On hold</span></p>{{end}}
+{{if .CanInquire}}<p><a class="btn" href="/contact?artwork={{.Work.Slug}}">Inquire about this work</a></p>{{end}}
+{{if .Details}}<dl class="details">{{range .Details}}<dt>{{.Label}}</dt><dd>{{.Value}}</dd>{{end}}</dl>{{end}}
+{{range .Notes}}<p>{{.}}</p>{{end}}
+{{if .Tags}}<h2 class="vh">Subjects</h2><ul class="tags">{{range .Tags}}<li><a href="{{.Path}}">{{.Name}}</a></li>{{end}}</ul>{{end}}
+</div>
+</article>
+{{if .More}}<section class="section" aria-labelledby="more-h"><h2 id="more-h">More by {{.Artist.DisplayName}}</h2>
+<ul class="works">{{range .More}}{{template "card" .}}{{end}}</ul></section>{{end}}
+</div>
+{{end}}

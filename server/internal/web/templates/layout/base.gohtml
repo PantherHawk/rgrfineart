@@ -1,0 +1,55 @@
+{{define "img"}}{{if .Sources}}<picture>{{$sizes := .Sizes}}{{range .Sources}}<source type="{{.Type}}" srcset="{{.Srcset}}" sizes="{{$sizes}}">{{end}}<img src="{{.Src}}" srcset="{{.Srcset}}" sizes="{{.Sizes}}" width="{{.Width}}" height="{{.Height}}" alt="{{.Alt}}" loading="{{if .Eager}}eager{{else}}lazy{{end}}" decoding="async"{{if .Eager}} fetchpriority="high"{{end}}></picture>{{else}}<img src="{{.Src}}" width="{{.Width}}" height="{{.Height}}" alt="{{.Alt}}" loading="{{if .Eager}}eager{{else}}lazy{{end}}" decoding="async"{{if .Eager}} fetchpriority="high"{{end}}>{{end}}{{end}}
+
+{{define "card"}}<li class="work{{if .Teaser}} teaser{{end}}"><a href="{{.Href}}"><div class="thumb">{{template "img" .Img}}</div><div class="cap"><span class="t">{{.Title}}</span>{{if .ArtistLine}}<span class="muted">{{.ArtistLine}}</span><br>{{end}}{{if .Detail}}<span class="muted">{{.Detail}}</span>{{end}}{{if .Badge}}<br><span class="badge {{.BadgeClass}}">{{.Badge}}</span>{{end}}</div></a></li>{{end}}
+
+{{define "base"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Meta.Title}}</title>
+<meta name="description" content="{{.Meta.Description}}">
+<link rel="canonical" href="{{.Meta.Canonical}}">
+{{if .Meta.NoIndex}}<meta name="robots" content="noindex, follow">
+{{end}}<meta property="og:site_name" content="Robert Rosenthal Fine Arts">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{.Meta.Title}}">
+<meta property="og:description" content="{{.Meta.Description}}">
+<meta property="og:url" content="{{.Meta.Canonical}}">
+<meta property="og:image" content="{{.Meta.Image}}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/static/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="preload" href="{{asset "fonts/newsreader.woff2"}}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{asset "fonts/inter.woff2"}}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{asset "site.css"}}">
+{{range .JSONLD}}<script type="application/ld+json" nonce="{{$.Nonce}}">{{.}}</script>
+{{end}}</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="wrap bar">
+<a class="brand" href="/">Robert Rosenthal Fine Arts</a>
+<nav aria-label="Main"><ul class="nav">
+<li><a href="/artworks"{{if eq .Nav "artworks"}} aria-current="page"{{end}}>Artworks</a></li>
+<li><a href="/artists"{{if eq .Nav "artists"}} aria-current="page"{{end}}>Artists</a></li>
+<li><a href="/subjects"{{if eq .Nav "subjects"}} aria-current="page"{{end}}>Subjects</a></li>
+<li><a href="/recent"{{if eq .Nav "recent"}} aria-current="page"{{end}}>Recent</a></li>
+<li><a href="/about"{{if eq .Nav "about"}} aria-current="page"{{end}}>About</a></li>
+<li><form action="/search" method="get" role="search"><button type="submit" class="linklike">Search</button></form></li>
+</ul></nav>
+<div class="account">{{if .SignedIn}}<a href="/account">Account</a>{{if .IsAdmin}}<a href="/admin">Admin</a>{{end}}{{else}}<a href="{{.SignInURL}}">Sign in</a>{{end}}</div>
+</div></header>
+<main id="main" tabindex="-1">
+{{template "content" .}}
+</main>
+<footer class="site-footer"><div class="wrap">
+<ul>{{range $.Categories}}<li><a href="{{.Path}}">{{.Label}}</a></li>{{end}}</ul>
+<ul><li><a href="/how-to-purchase">How to Purchase</a></li><li><a href="/sell-to-us">Sell to Us</a></li><li><a href="/contact">Contact</a></li></ul>
+<p>© {{.Year}} Robert Rosenthal Fine Arts</p>
+</div></footer>
+{{range .Scripts}}<script type="module" src="{{.}}" nonce="{{$.Nonce}}"></script>
+{{end}}</body>
+</html>{{end}}
