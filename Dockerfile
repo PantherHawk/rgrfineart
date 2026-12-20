@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
 # ---- islands: Gleam → JavaScript -------------------------------------------
-FROM ghcr.io/gleam-lang/gleam:v1.16.0-node-alpine AS islands
+FROM ghcr.io/gleam-lang/gleam:v1.19.2-node-alpine AS islands
 WORKDIR /src/web
 COPY web/gleam.toml web/manifest.toml ./
 RUN gleam deps download
