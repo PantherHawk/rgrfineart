@@ -20,7 +20,7 @@ RUN CGO_ENABLED=0 go build -tags "${TAGS}" -trimpath -ldflags="-s -w" -o /out/rg
 
 # Pinned to 0.3.x: `restore -if-db-not-exists -if-replica-exists` is what run.sh uses.
 # (`replicate -restore-if-db-not-exists` only exists from 0.5.6.)
-FROM litestream/litestream:0.3.13 AS litestream
+FROM litestream/litestream:0.5.20 AS litestream
 
 # ---- uat: test-only image with the fake sign-in provider ---------------------
 FROM golang:1.27-alpine AS uatbuild
