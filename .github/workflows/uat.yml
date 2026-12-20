@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Build UAT image
         run: docker build --target uat -t rgr:uat .
@@ -42,7 +42,7 @@ jobs:
           for _ in $(seq 1 30); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
           docker logs rgr | tail -20
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -59,7 +59,7 @@ jobs:
 
       - name: Upload report, screenshots, traces
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: uat-report
           path: |
@@ -69,7 +69,7 @@ jobs:
 
       - name: Comment summary on PR
         if: always() && github.event_name == 'pull_request'
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         with:
           script: |
             const fs = require('fs');
