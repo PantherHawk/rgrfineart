@@ -1,6 +1,8 @@
 {{define "content"}}
 <div class="wrap prose">
 <h1>Your account</h1>
-<p>You are signed in. Saved works and your inquiry history will appear here.</p>
+<dl class="details"><dt>Name</dt><dd>{{if .User.Name}}{{.User.Name}}{{else}}Not provided{{end}}</dd><dt>Email</dt><dd>{{.User.Email}}</dd></dl>
+<p><a href="/account/favorites">My collection</a></p>
+<form method="post" action="/auth/signout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="ghost">Sign out</button></form>
 </div>
 {{end}}

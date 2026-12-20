@@ -2,7 +2,8 @@
 <div class="wrap prose">
 <h1>Sign in</h1>
 <p>Sign in to see prices and collector previews. It is free, and we only use your email to recognise you.</p>
-{{if .Providers}}<ul class="tags">{{range .Providers}}<li><a class="btn" href="/auth/{{.}}/start?next={{$.Next}}">Continue with {{.}}</a></li>{{end}}</ul>
+{{if .Denied}}<div class="notice" role="status"><p>Sign-in was cancelled. You can try again below.</p></div>{{end}}
+{{if .Providers}}<ul class="tags">{{range .Providers}}<li><form method="get" action="/auth/{{.}}/start"><input type="hidden" name="next" value="{{$.Next}}"><button type="submit">Continue with {{providerLabel .}}</button></form></li>{{end}}</ul>
 {{else}}<div class="notice"><p>Sign-in isn’t available yet. Please check back soon.</p></div>{{end}}
 </div>
 {{end}}

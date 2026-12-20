@@ -40,7 +40,9 @@
 <li><a href="/about"{{if eq .Nav "about"}} aria-current="page"{{end}}>About</a></li>
 <li><form action="/search" method="get" role="search"><button type="submit" class="linklike">Search</button></form></li>
 </ul></nav>
-<div class="account">{{if .SignedIn}}<a href="/account">Account</a>{{if .IsAdmin}}<a href="/admin">Admin</a>{{end}}{{else}}<a href="{{.SignInURL}}">Sign in</a>{{end}}</div>
+<div class="account">{{if .SignedIn}}<details class="menu"><summary role="button" aria-label="Account menu">Account</summary>
+<div class="sheet"><a href="/account">Your account</a><a href="/account/favorites">My collection</a>{{if .IsAdmin}}<a href="/admin">Admin</a>{{end}}
+<form method="post" action="/auth/signout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="linklike">Sign out</button></form></div></details>{{else}}<a href="{{.SignInURL}}">Sign in</a>{{end}}</div>
 </div></header>
 <main id="main" tabindex="-1">
 {{template "content" .}}

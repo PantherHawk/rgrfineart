@@ -23,7 +23,8 @@ var templateFS embed.FS
 // page's own file, so every page can define its own "content" block.
 func parseTemplates(a *assets) (map[string]*template.Template, error) {
 	funcs := template.FuncMap{
-		"asset": a.URL,
+		"asset":         a.URL,
+		"providerLabel": providerLabel,
 		"plural": func(n int, one, many string) string {
 			if n == 1 {
 				return fmt.Sprintf("%d %s", n, one)

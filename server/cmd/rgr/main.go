@@ -17,6 +17,10 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -24,6 +28,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/pantherhawk/rgrfineart/server/internal/auth"
 	"github.com/pantherhawk/rgrfineart/server/internal/seo"
 	"github.com/pantherhawk/rgrfineart/server/internal/store"
 	"github.com/pantherhawk/rgrfineart/server/internal/web"
@@ -34,6 +39,67 @@ func env(k, def string) string {
 		return v
 	}
 	return def
+}
+
+// sessionKey decodes SESSION_KEY (base64, >= 32 bytes). Outside production and
+// staging a missing key is replaced by a random one for the life of the process.
+func sessionKey(v string, env seo.Env) ([]byte, error) {
+	if v == "" {
+		if env == seo.EnvProd || env == seo.EnvStaging {
+			return nil, errors.New("required in production and staging")
+		}
+		k := make([]byte, 32)
+		_, err := rand.Read(k)
+		return k, err
+	}
+	k, err := base64.StdEncoding.DecodeString(v)
+	if err != nil {
+		return nil, fmt.Errorf("not valid base64: %w", err)
+	}
+	if len(k) < 32 {
+		return nil, errors.New("must decode to at least 32 bytes")
+	}
+	return k, nil
+}
+
+// providersFromEnv enables a provider only when all of its settings are present.
+func providersFromEnv(baseURL string, env seo.Env) (map[string]auth.Verifier, error) {
+	out := map[string]auth.Verifier{}
+	if id, secret := os.Getenv("GOOGLE_CLIENT_ID"), os.Getenv("GOOGLE_CLIENT_SECRET"); id != "" && secret != "" {
+		out["google"] = auth.NewGoogle(id, secret, baseURL+"/auth/google/callback")
+	}
+	k := auth.AppleKey{ClientID: os.Getenv("APPLE_CLIENT_ID"), TeamID: os.Getenv("APPLE_TEAM_ID"),
+		KeyID: os.Getenv("APPLE_KEY_ID"), PrivateKey: os.Getenv("APPLE_PRIVATE_KEY")}
+	if k.ClientID != "" && k.TeamID != "" && k.KeyID != "" && k.PrivateKey != "" {
+		a, err := auth.NewApple(k, baseURL+"/auth/apple/callback")
+		if err != nil {
+			return nil, err
+		}
+		out["apple"] = a
+	}
+	// The fake provider exists only in devauth (UAT) builds, never in production or staging.
+	if dev := auth.DevVerifier(); dev != nil && env != seo.EnvProd && env != seo.EnvStaging {
+		out["dev"] = dev
+	}
+	return out, nil
+}
+
+// purgeSessions removes expired session rows once an hour.
+func purgeSessions(ctx context.Context, st *store.Store, log *slog.Logger) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if n, err := st.PurgeExpiredSessions(ctx); err != nil {
+				log.Warn("purge sessions", "err", err)
+			} else if n > 0 {
+				log.Info("purged sessions", "n", n)
+			}
+		}
+	}
 }
 
 func main() {
@@ -58,15 +124,40 @@ func main() {
 		}
 	}
 
+	appEnv := seo.Env(env("APP_ENV", "dev"))
+	baseURL := env("BASE_URL", "http://localhost:8080")
+	key, err := sessionKey(os.Getenv("SESSION_KEY"), appEnv)
+	if err != nil {
+		log.Error("SESSION_KEY", "err", err)
+		os.Exit(1)
+	}
+	providers, err := providersFromEnv(baseURL, appEnv)
+	if err != nil {
+		log.Error("auth providers", "err", err)
+		os.Exit(1)
+	}
+	names := make([]string, 0, len(providers))
+	for n := range providers {
+		names = append(names, n)
+	}
+	log.Info("auth providers", "enabled", names)
+
 	h := web.New(web.Deps{
 		Config: web.Config{
-			Env:     seo.Env(env("APP_ENV", "dev")),
-			BaseURL: env("BASE_URL", "http://localhost:8080"),
+			Env:     appEnv,
+			BaseURL: baseURL,
 			ImgBase: env("IMG_BASE", "http://localhost:8080/img"),
 		},
-		Catalog: st,
-		// Sessions wired in M4.
+		Catalog:     st,
+		Sessions:    st,
+		Favorites:   st,
+		Accounts:    st,
+		Providers:   providers,
+		SessionKey:  key,
+		AdminEmails: auth.ParseAllowList(os.Getenv("ADMIN_EMAILS")),
+		Log:         log,
 	})
+	go purgeSessions(ctx, st, log)
 
 	srv := &http.Server{
 		Addr:              ":" + env("PORT", "8080"),

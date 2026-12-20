@@ -1,0 +1,7 @@
+{{define "content"}}
+<div class="wrap">
+<div class="hero" style="padding-bottom:0"><h1>My collection</h1></div>
+{{if .Cards}}<ul class="works">{{range .Cards}}{{template "card" .}}{{end}}</ul>
+{{else}}<div class="notice"><p>You haven’t saved any works yet. Browse the <a href="/artworks">catalogue</a> and choose Save on a work.</p></div>{{end}}
+</div>
+{{end}}
