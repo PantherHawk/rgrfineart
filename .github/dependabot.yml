@@ -8,6 +8,11 @@ updates:
     directory: /e2e
     schedule: { interval: weekly }
     groups: { e2e: { patterns: ["*"] } }
+    # typescript-eslint does not support TypeScript 7 yet (peer range < 6.1);
+    # a grouped bump to 7 broke `npm install` for the whole UAT job.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
