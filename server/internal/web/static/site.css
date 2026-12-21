@@ -112,3 +112,9 @@ textarea{min-height:140px}
 .nav form{margin:0}
 .nav .linklike{background:none;border:0;color:inherit;font:400 .95rem var(--sans);padding:0 10px;min-height:44px}
 .nav .linklike:hover{background:none;color:inherit;text-decoration:underline}
+.menu{position:relative}
+.menu summary{min-height:44px;display:flex;align-items:center;padding:0 10px;cursor:pointer;list-style:none}
+.menu summary::-webkit-details-marker{display:none}
+.menu .sheet{position:absolute;right:0;z-index:5;min-width:12rem;background:var(--bg,#fff);border:1px solid var(--line,#ddd);padding:.5rem 0;display:flex;flex-direction:column}
+.menu .sheet a,.menu .sheet .linklike{display:flex;align-items:center;min-height:44px;padding:0 1rem;width:100%;text-align:left}
+.menu .sheet form{margin:0}

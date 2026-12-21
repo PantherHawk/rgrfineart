@@ -9,7 +9,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/pantherhawk/rgrfineart/server/internal/auth"
 	"github.com/pantherhawk/rgrfineart/server/internal/catalog"
 	"github.com/pantherhawk/rgrfineart/server/internal/seo"
 )
@@ -589,48 +588,6 @@ func (s *server) contact(w http.ResponseWriter, r *http.Request) {
 // contactPost is wired up with the inquiry service in M5.
 func (s *server) contactPost(w http.ResponseWriter, r *http.Request) {
 	s.errorPage(w, r, http.StatusNotImplemented, "The contact form isn’t switched on yet", "Please check back soon. It is part of the next release.")
-}
-
-// --- auth pages (flows arrive in M4) -----------------------------------------
-
-type signinView struct {
-	base
-	Next string
-}
-
-func (s *server) signin(w http.ResponseWriter, r *http.Request) {
-	next := auth.SafeNext(r.URL.Query().Get("next"))
-	private(w)
-	if info(r).sess != nil {
-		http.Redirect(w, r, next, http.StatusSeeOther) //nolint:gosec // G710: next is validated by auth.SafeNext (same-site paths only)
-		return
-	}
-	v := signinView{base: s.newBase(r, "", "Sign in", "Sign in to see prices and collector previews.", "/signin"), Next: next}
-	v.Meta.NoIndex = true
-	s.render(w, "signin", v, http.StatusOK)
-}
-
-func (s *server) account(w http.ResponseWriter, r *http.Request) {
-	private(w)
-	if info(r).sess == nil {
-		http.Redirect(w, r, "/signin?next=%2Faccount", http.StatusSeeOther)
-		return
-	}
-	v := s.newBase(r, "", "Your account", "Your Robert Rosenthal Fine Arts account.", "/account")
-	v.Meta.NoIndex = true
-	s.render(w, "account", v, http.StatusOK)
-}
-
-// authCallback answers provider callbacks. Until the OIDC flow lands (M4)
-// there is never a valid state to complete, so every callback is a bad request.
-// It must not be a 403: Apple's form_post callback is deliberately cross-site.
-func (s *server) authCallback(w http.ResponseWriter, r *http.Request) {
-	switch r.PathValue("provider") {
-	case "google", "apple":
-		s.errorPage(w, r, http.StatusBadRequest, "That sign-in link has expired", "Please start again from the sign-in page.")
-	default:
-		s.notFound(w, r)
-	}
 }
 
 func (s *server) adminShell(w http.ResponseWriter, r *http.Request) {

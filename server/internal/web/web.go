@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"log/slog"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -57,6 +58,24 @@ type Favorites interface {
 	Remove(ctx context.Context, userID int64, slug string) error
 }
 
+// User is a signed-in account as the web layer needs it.
+type User struct {
+	ID            int64
+	Email         string
+	EmailVerified bool
+	Name          string
+	Role          catalog.Role
+}
+
+// Accounts is the sign-in write side (implemented by store.Store).
+type Accounts interface {
+	UpsertUser(ctx context.Context, provider, subject, email string, verified bool, name string, role catalog.Role) (int64, error)
+	CreateSession(ctx context.Context, userID int64, role catalog.Role, ua, ipPrefix string) (string, error)
+	DeleteSession(ctx context.Context, raw string) error
+	User(ctx context.Context, id int64) (User, error)
+	FavoriteSlugs(ctx context.Context, userID int64) ([]string, error)
+}
+
 type Config struct {
 	Env     seo.Env
 	BaseURL string // e.g. https://rgrfinearts20.fly.dev
@@ -71,7 +90,13 @@ type Deps struct {
 	Catalog   Catalog
 	Sessions  Sessions
 	Favorites Favorites
-	Log       *slog.Logger // optional
+	Accounts  Accounts
+	// Providers are the configured OIDC verifiers by name ("google", "apple").
+	// The sign-in page offers exactly these.
+	Providers   map[string]auth.Verifier
+	SessionKey  []byte       // HMAC key for the flow-state cookie, >= 32 bytes
+	AdminEmails []string     // lower-case allow-list, see auth.ParseAllowList
+	Log         *slog.Logger // optional
 }
 
 // server holds the parsed templates and dependencies.
@@ -86,6 +111,11 @@ type server struct {
 // embedded templates or assets are broken, which is a build-time bug.
 func New(d Deps) http.Handler {
 	s := &server{Deps: d, log: d.Log}
+	s.Config.AuthProviders = s.Config.AuthProviders[:0:0]
+	for name := range d.Providers {
+		s.Config.AuthProviders = append(s.Config.AuthProviders, name)
+	}
+	sort.Strings(s.Config.AuthProviders)
 	if s.log == nil {
 		s.log = slog.Default()
 	}
@@ -124,7 +154,12 @@ func (s *server) routes() http.Handler {
 
 	get("/signin", s.signin)
 	get("/account", s.account)
+	get("/account/favorites", s.favorites)
+	get("/auth/{provider}/start", s.authStart)
+	mux.HandleFunc("GET /auth/{provider}/callback", s.authCallback)
 	mux.HandleFunc("POST /auth/{provider}/callback", s.authCallback)
+	mux.HandleFunc("POST /auth/signout", s.signout)
+	s.devRoutes(mux)
 
 	get("/admin", s.adminShell)
 	for _, m := range []string{"GET", "POST", "PUT", "PATCH", "DELETE"} {
