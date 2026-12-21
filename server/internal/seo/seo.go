@@ -193,7 +193,7 @@ func LegacyRedirect(path string) (target string, ok bool) {
 	case strings.HasPrefix(trimmed, "/wp-content/uploads/"):
 		return "/artworks", true
 	}
-	if trimmed != path {
+	if trimmed != path && !strings.HasPrefix(trimmed, "//") && !strings.HasPrefix(trimmed, "/\\") {
 		return trimmed, true // trailing-slash normalisation
 	}
 	return "", false

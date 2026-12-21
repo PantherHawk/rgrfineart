@@ -168,3 +168,11 @@ func TestItemListJSONLD(t *testing.T) {
 		t.Errorf("item list %v", m)
 	}
 }
+
+func TestLegacyRedirectNeverLeavesSite(t *testing.T) {
+	for _, p := range []string{"//evil.example/", "//evil.example//", "/\\evil.example/", "///evil.example/x/"} {
+		if to, ok := LegacyRedirect(p); ok {
+			t.Errorf("LegacyRedirect(%q) = %q, must not redirect", p, to)
+		}
+	}
+}

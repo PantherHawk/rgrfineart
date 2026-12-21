@@ -500,3 +500,15 @@ func TestArtworkPageKeepsMediumUnique(t *testing.T) {
 		t.Errorf("medium should appear once on the artwork page, got %d", n)
 	}
 }
+
+func TestNoOpenRedirectViaDoubleSlash(t *testing.T) {
+	h := newServer(t, seo.EnvProd)
+	for _, p := range []string{"//evil.example/", "//evil.example//", "/%5Cevil.example/"} {
+		r := do(t, h, "GET", p, "", nil)
+		// The mux may clean the path into a same-site redirect; it must never
+		// produce a scheme-relative or backslash target that leaves the site.
+		if loc := r.hdr.Get("Location"); loc != "" && (!strings.HasPrefix(loc, "/") || strings.HasPrefix(loc, "//") || strings.HasPrefix(loc, "/\\")) {
+			t.Errorf("GET %q redirected off-site to %q", p, loc)
+		}
+	}
+}
