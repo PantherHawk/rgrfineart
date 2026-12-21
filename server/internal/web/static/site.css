@@ -118,3 +118,5 @@ textarea{min-height:140px}
 .menu .sheet{position:absolute;right:0;z-index:5;min-width:12rem;background:var(--bg,#fff);border:1px solid var(--line,#ddd);padding:.5rem 0;display:flex;flex-direction:column}
 .menu .sheet a,.menu .sheet .linklike{display:flex;align-items:center;min-height:44px;padding:0 1rem;width:100%;text-align:left}
 .menu .sheet form{margin:0}
+.hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+.err{color:#b00020;margin:.25rem 0 0}

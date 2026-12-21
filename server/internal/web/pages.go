@@ -571,25 +571,6 @@ func (s *server) offline(w http.ResponseWriter, r *http.Request) {
 	s.render(w, "offline", v, http.StatusOK)
 }
 
-type contactView struct {
-	base
-	Artwork string
-}
-
-func (s *server) contact(w http.ResponseWriter, r *http.Request) {
-	v := contactView{base: s.newBase(r, "contact", "Contact", "Contact Robert Rosenthal Fine Arts about a work, a purchase or a collection you’d like to sell.", "/contact")}
-	if slug := r.URL.Query().Get("artwork"); catalog.Slugify(slug) == slug {
-		v.Artwork = slug
-	}
-	private(w) // the page carries a per-visitor form
-	s.render(w, "contact", v, http.StatusOK)
-}
-
-// contactPost is wired up with the inquiry service in M5.
-func (s *server) contactPost(w http.ResponseWriter, r *http.Request) {
-	s.errorPage(w, r, http.StatusNotImplemented, "The contact form isn’t switched on yet", "Please check back soon. It is part of the next release.")
-}
-
 func (s *server) adminShell(w http.ResponseWriter, r *http.Request) {
 	v := s.newBase(r, "", "Admin", "Gallery administration.", "/admin")
 	v.Meta.NoIndex = true

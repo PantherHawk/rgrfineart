@@ -3,6 +3,8 @@
 <h1>Your account</h1>
 <dl class="details"><dt>Name</dt><dd>{{if .User.Name}}{{.User.Name}}{{else}}Not provided{{end}}</dd><dt>Email</dt><dd>{{.User.Email}}</dd></dl>
 <p><a href="/account/favorites">My collection</a></p>
+<h2>Your inquiries</h2>
+{{if .Inquiries}}<ul>{{range .Inquiries}}<li>{{if .ArtworkTitle}}<a href="/artworks/{{.ArtworkSlug}}">{{.ArtworkTitle}}</a>{{else}}General inquiry{{end}} <span class="muted">· {{.CreatedAt.Format "2 Jan 2006"}}</span></li>{{end}}</ul>{{else}}<p class="muted">You haven’t sent any inquiries yet.</p>{{end}}
 <form method="post" action="/auth/signout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="ghost">Sign out</button></form>
 </div>
 {{end}}

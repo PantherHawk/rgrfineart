@@ -7,6 +7,7 @@ import (
 
 	"github.com/pantherhawk/rgrfineart/server/internal/auth"
 	"github.com/pantherhawk/rgrfineart/server/internal/catalog"
+	"github.com/pantherhawk/rgrfineart/server/internal/inquiry"
 )
 
 func newUser(t *testing.T, s *Store, email string, role catalog.Role) int64 {
@@ -148,5 +149,36 @@ func TestUserByID(t *testing.T) {
 	}
 	if _, err := s.User(ctx, 9999); err == nil {
 		t.Error("missing user must error")
+	}
+}
+
+func TestInquiriesSaveAndHistory(t *testing.T) {
+	ctx := context.Background()
+	s := seeded(t)
+	uid := newUser(t, s, "ada@example.com", catalog.RoleCollector)
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+
+	title, ok, err := s.ArtworkTitle(ctx, "close-quarters")
+	if err != nil || !ok || title != "Close Quarters" {
+		t.Fatalf("title: %q %v %v", title, ok, err)
+	}
+	if _, ok, _ := s.ArtworkTitle(ctx, "nope"); ok {
+		t.Error("unknown slug found")
+	}
+
+	id, err := s.SaveInquiry(ctx, inquiry.Form{Kind: inquiry.KindPurchase, ArtworkSlug: "close-quarters", Name: "Ada", Email: "ada@example.com", Message: "Still available?", UserID: uid}, at)
+	if err != nil || id == 0 {
+		t.Fatalf("save: %d %v", id, err)
+	}
+	if _, err := s.SaveInquiry(ctx, inquiry.Form{Kind: inquiry.KindGeneral, Email: "guest@example.com", Message: "Hello"}, at); err != nil {
+		t.Fatal(err) // guest, no artwork, no user
+	}
+	hist, err := s.InquiryHistory(ctx, uid)
+	if err != nil || len(hist) != 1 || hist[0].ArtworkTitle != "Close Quarters" || hist[0].ArtworkSlug != "close-quarters" || hist[0].Kind != "purchase" || !hist[0].CreatedAt.Equal(at) {
+		t.Fatalf("history: %+v %v", hist, err)
+	}
+	var stored string
+	if err := s.DB.QueryRow(`SELECT email FROM inquiries WHERE user_id IS NULL`).Scan(&stored); err != nil || stored != "guest@example.com" {
+		t.Errorf("guest inquiry: %q %v", stored, err)
 	}
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/pantherhawk/rgrfineart/server/internal/auth"
 	"github.com/pantherhawk/rgrfineart/server/internal/catalog"
+	"github.com/pantherhawk/rgrfineart/server/internal/inquiry"
 	"github.com/pantherhawk/rgrfineart/server/internal/web"
 )
 
@@ -158,3 +159,59 @@ var (
 	_ web.Sessions  = (*Store)(nil)
 	_ web.Favorites = (*Store)(nil)
 )
+
+// ArtworkTitle looks up a public work's title for the inquiry email.
+func (s *Store) ArtworkTitle(ctx context.Context, slug string) (string, bool, error) {
+	var title string
+	err := s.DB.QueryRowContext(ctx, `SELECT title FROM artworks WHERE slug = ? AND status <> 'draft'`, slug).Scan(&title)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return title, err == nil, err
+}
+
+// SaveInquiry stores an inquiry. A signed-in sender's user id is kept so it
+// shows in their history; guests are stored with NULL.
+func (s *Store) SaveInquiry(ctx context.Context, f inquiry.Form, at time.Time) (int64, error) {
+	var artwork, user any
+	if f.ArtworkSlug != "" {
+		var id int64
+		if err := s.DB.QueryRowContext(ctx, `SELECT id FROM artworks WHERE slug = ?`, f.ArtworkSlug).Scan(&id); err != nil {
+			return 0, err
+		}
+		artwork = id
+	}
+	if f.UserID != 0 {
+		user = f.UserID
+	}
+	res, err := s.DB.ExecContext(ctx,
+		`INSERT INTO inquiries (artwork_id, user_id, kind, name, email, message, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		artwork, user, string(f.Kind), f.Name, f.Email, f.Message, ts(at))
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// InquiryHistory lists a collector's own inquiries, newest first.
+func (s *Store) InquiryHistory(ctx context.Context, userID int64) ([]web.InquiryItem, error) {
+	rows, err := s.DB.QueryContext(ctx,
+		`SELECT i.kind, COALESCE(a.title, ''), COALESCE(a.slug, ''), i.created_at
+		   FROM inquiries i LEFT JOIN artworks a ON a.id = i.artwork_id
+		  WHERE i.user_id = ? ORDER BY i.created_at DESC, i.id DESC LIMIT 100`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []web.InquiryItem
+	for rows.Next() {
+		var it web.InquiryItem
+		var created string
+		if err := rows.Scan(&it.Kind, &it.ArtworkTitle, &it.ArtworkSlug, &created); err != nil {
+			return nil, err
+		}
+		it.CreatedAt = parseTS(created)
+		out = append(out, it)
+	}
+	return out, rows.Err()
+}

@@ -145,7 +145,8 @@ func (s *server) signout(w http.ResponseWriter, r *http.Request) {
 
 type accountView struct {
 	base
-	User User
+	User      User
+	Inquiries []InquiryItem
 }
 
 func (s *server) account(w http.ResponseWriter, r *http.Request) {
@@ -160,7 +161,11 @@ func (s *server) account(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	v := accountView{base: s.newBase(r, "", "Your account", "Your Robert Rosenthal Fine Arts account.", "/account"), User: u}
+	hist, err := s.Accounts.InquiryHistory(r.Context(), ri.sess.UserID)
+	if err != nil {
+		s.log.Error("inquiry history", "err", err) // the page is still useful without it
+	}
+	v := accountView{base: s.newBase(r, "", "Your account", "Your Robert Rosenthal Fine Arts account.", "/account"), User: u, Inquiries: hist}
 	v.Meta.NoIndex = true
 	s.render(w, "account", v, http.StatusOK)
 }

@@ -42,6 +42,7 @@ type fakeAccounts struct {
 	sessions map[string]int64
 	deleted  []string
 	favs     []string
+	history  []InquiryItem
 }
 
 func (a *fakeAccounts) UpsertUser(_ context.Context, _, subject, email string, _ bool, _ string, role catalog.Role) (int64, error) {
@@ -63,6 +64,9 @@ func (a *fakeAccounts) DeleteSession(_ context.Context, raw string) error {
 }
 func (a *fakeAccounts) User(context.Context, int64) (User, error) {
 	return User{ID: 42, Email: "ada@example.com", Name: "Ada", Role: catalog.RoleCollector}, nil
+}
+func (a *fakeAccounts) InquiryHistory(context.Context, int64) ([]InquiryItem, error) {
+	return a.history, nil
 }
 func (a *fakeAccounts) FavoriteSlugs(context.Context, int64) ([]string, error) { return a.favs, nil }
 
