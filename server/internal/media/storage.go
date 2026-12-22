@@ -11,8 +11,8 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
-	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -52,26 +52,26 @@ func (l *Local) Put(_ context.Context, key string, data []byte, gated bool) erro
 	return os.Rename(tmp, full)
 }
 
-// Handler serves public files; directories are not listed.
+// publicName is the only shape of address the pipeline writes: {key}/{width}.jpg.
+var publicName = regexp.MustCompile(`^[0-9a-z]+/[0-9]+\.jpg$`)
+
+// Handler serves public files and nothing else.
 func (l *Local) Handler() http.Handler {
-	public := filepath.Join(l.dir, "public")
+	public := os.DirFS(filepath.Join(l.dir, "public"))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
-		full := filepath.Join(public, filepath.FromSlash(name))
-		st, err := os.Stat(full) //nolint:gosec // G703: name is cleaned and validated, inside the public tree
-		if !fs.ValidPath(name) || err != nil || st.IsDir() || !strings.HasSuffix(name, ".jpg") {
+		name := strings.TrimPrefix(r.URL.Path, "/")
+		if !publicName.MatchString(name) {
 			http.NotFound(w, r)
 			return
 		}
-		f, err := os.Open(full) //nolint:gosec // G304: cleaned, validated path inside the public tree
+		data, err := fs.ReadFile(public, name)
 		if err != nil {
 			http.NotFound(w, r)
 			return
 		}
-		defer func() { _ = f.Close() }()
 		w.Header().Set("Content-Type", "image/jpeg")
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable") // keys are content hashes
-		http.ServeContent(w, r, name, st.ModTime(), f)
+		http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(data))
 	})
 }
 
