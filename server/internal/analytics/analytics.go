@@ -3,7 +3,9 @@
 package analytics
 
 import (
+	"net"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -36,7 +38,20 @@ func ShouldRecord(r *http.Request) bool { return false }
 // Fly-Client-IP (direct to Fly, or staging), else the RemoteAddr host.
 // Fly-Client-IP is Cloudflare's address when traffic is proxied, so it must
 // come second. Headers are only trusted when trustProxy is true.
-func ClientIP(r *http.Request, trustProxy bool) string { return "" }
+func ClientIP(r *http.Request, trustProxy bool) string {
+	if trustProxy {
+		for _, h := range []string{"CF-Connecting-IP", "Fly-Client-IP"} {
+			if v := strings.TrimSpace(r.Header.Get(h)); v != "" {
+				return v
+			}
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
 
 // ReferrerHost returns the host of an external referrer, "" for same-site or none.
 func ReferrerHost(referrer, ownHost string) string { return "" }

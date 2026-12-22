@@ -14,6 +14,7 @@ import (
 
 	"github.com/pantherhawk/rgrfineart/server/internal/auth"
 	"github.com/pantherhawk/rgrfineart/server/internal/catalog"
+	"github.com/pantherhawk/rgrfineart/server/internal/inquiry"
 	"github.com/pantherhawk/rgrfineart/server/internal/seo"
 )
 
@@ -67,6 +68,17 @@ type User struct {
 	Role          catalog.Role
 }
 
+// InquiryItem is one row of a collector's inquiry history.
+type InquiryItem struct {
+	Kind, ArtworkTitle, ArtworkSlug string
+	CreatedAt                       time.Time
+}
+
+// Inquiries accepts contact and purchase inquiries (implemented by inquiry.Service).
+type Inquiries interface {
+	Submit(ctx context.Context, f inquiry.Form) (int64, inquiry.FieldErrors, error)
+}
+
 // Accounts is the sign-in write side (implemented by store.Store).
 type Accounts interface {
 	UpsertUser(ctx context.Context, provider, subject, email string, verified bool, name string, role catalog.Role) (int64, error)
@@ -74,6 +86,7 @@ type Accounts interface {
 	DeleteSession(ctx context.Context, raw string) error
 	User(ctx context.Context, id int64) (User, error)
 	FavoriteSlugs(ctx context.Context, userID int64) ([]string, error)
+	InquiryHistory(ctx context.Context, userID int64) ([]InquiryItem, error)
 }
 
 type Config struct {
@@ -86,11 +99,13 @@ type Config struct {
 }
 
 type Deps struct {
-	Config    Config
-	Catalog   Catalog
-	Sessions  Sessions
-	Favorites Favorites
-	Accounts  Accounts
+	Config     Config
+	Catalog    Catalog
+	Sessions   Sessions
+	Favorites  Favorites
+	Accounts   Accounts
+	Inquiries  Inquiries // optional: the contact form is unavailable without it
+	TrustProxy bool
 	// Providers are the configured OIDC verifiers by name ("google", "apple").
 	// The sign-in page offers exactly these.
 	Providers   map[string]auth.Verifier

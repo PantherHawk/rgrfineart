@@ -1,13 +1,27 @@
 {{define "content"}}
 <div class="wrap prose">
-<h1>Contact</h1>
-<p>Ask about a work, arrange a purchase, or tell us about something you would like to sell.</p>
+<h1>{{.Heading}}</h1>
+{{if .Sent}}<div class="notice" role="status"><p>Thank you. Your message is on its way and we will reply by email.</p></div>{{end}}
+{{if .Unavailable}}<div class="notice"><p>The contact form is not available right now. Please try again a little later.</p></div>
+{{else if not .Sent}}
+<p>{{if eq .Kind "sell"}}Tell us about the work or collection you would like to sell.{{else if .ArtworkTitle}}We will reply with availability, condition details and shipping.{{else}}Ask about a work, arrange a purchase, or tell us about something you would like to sell.{{end}}</p>
 <form method="post" action="/contact" novalidate>
-<input type="hidden" name="artwork" value="{{.Artwork}}">
-<div class="field"><label for="name">Name</label><input id="name" name="name" autocomplete="name"></div>
-<div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email"></div>
-<div class="field"><label for="message">Message</label><textarea id="message" name="message"></textarea></div>
+{{if .CSRF}}<input type="hidden" name="csrf" value="{{.CSRF}}">{{end}}
+<input type="hidden" name="kind" value="{{.Kind}}">
+{{if .Artwork}}<input type="hidden" name="artwork" value="{{.Artwork}}">{{end}}
+<div class="field"><label for="name">Name</label>
+<input id="name" name="name" autocomplete="name" value="{{index .Values "name"}}"{{if index .Errors "name"}} aria-invalid="true" aria-describedby="name-err"{{end}}>
+{{with index .Errors "name"}}<p id="name-err" class="err" role="alert">{{.}}</p>{{end}}</div>
+<div class="field"><label for="email">Email</label>
+<input id="email" name="email" type="email" autocomplete="email" value="{{index .Values "email"}}"{{if index .Errors "email"}} aria-invalid="true" aria-describedby="email-err"{{end}}>
+{{with index .Errors "email"}}<p id="email-err" class="err" role="alert">{{.}}</p>{{end}}</div>
+<div class="field"><label for="message">Message</label>
+<textarea id="message" name="message" rows="6"{{if index .Errors "message"}} aria-invalid="true" aria-describedby="message-err"{{end}}>{{index .Values "message"}}</textarea>
+{{with index .Errors "message"}}<p id="message-err" class="err" role="alert">{{.}}</p>{{end}}</div>
+{{with index .Errors "artwork"}}<p class="err" role="alert">{{.}}</p>{{end}}
+<div class="hp" aria-hidden="true"><label for="website">Leave this field empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
 <button type="submit">Send</button>
 </form>
+{{end}}
 </div>
 {{end}}

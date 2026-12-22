@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/pantherhawk/rgrfineart/server/internal/auth"
+	"github.com/pantherhawk/rgrfineart/server/internal/inquiry"
 	"github.com/pantherhawk/rgrfineart/server/internal/seo"
 	"github.com/pantherhawk/rgrfineart/server/internal/store"
 	"github.com/pantherhawk/rgrfineart/server/internal/web"
@@ -82,6 +83,26 @@ func providersFromEnv(baseURL string, env seo.Env) (map[string]auth.Verifier, er
 		out["dev"] = dev
 	}
 	return out, nil
+}
+
+// inquiries builds the contact-form service. Without RESEND_API_KEY mail is
+// only logged (inquiries are still saved). Turnstile is not wired yet: its
+// widget needs a CSP change that the owner has to approve (see the M5 PR).
+func inquiries(st *store.Store, log *slog.Logger) *inquiry.Service {
+	var mailer inquiry.Mailer = inquiry.LogMailer{Log: log}
+	if key := os.Getenv("RESEND_API_KEY"); key != "" {
+		mailer = inquiry.Resend{APIKey: key, From: env("MAIL_FROM", "RGR Fine Arts <onboarding@resend.dev>")}
+	} else {
+		log.Warn("RESEND_API_KEY not set: inquiry emails are logged, not sent")
+	}
+	if os.Getenv("TURNSTILE_SECRET") != "" {
+		log.Warn("TURNSTILE_SECRET is set but ignored until the Turnstile CSP change is approved")
+	}
+	return &inquiry.Service{
+		Repo: st, Mail: mailer, Captcha: inquiry.AllowAll{},
+		Limit: inquiry.NewLimiter(5, 2*time.Minute), Notify: env("NOTIFY_EMAIL", "owner@rgrfinearts.test"),
+		Now: time.Now,
+	}
 }
 
 // purgeSessions removes expired session rows once an hour.
@@ -152,6 +173,8 @@ func main() {
 		Sessions:    st,
 		Favorites:   st,
 		Accounts:    st,
+		Inquiries:   inquiries(st, log),
+		TrustProxy:  os.Getenv("TRUST_PROXY") == "1",
 		Providers:   providers,
 		SessionKey:  key,
 		AdminEmails: auth.ParseAllowList(os.Getenv("ADMIN_EMAILS")),
