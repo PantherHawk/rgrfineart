@@ -81,7 +81,7 @@ type base struct {
 	Year       int
 	Providers  []string
 	Categories []navCat
-	// Scripts are same-origin island bundles (none until M5), with the nonce.
+	// Scripts are same-origin modules, sent with the nonce.
 	Scripts []string
 }
 
@@ -111,7 +111,9 @@ func (s *server) newBase(r *http.Request, nav, title, desc, canonicalPath string
 			Canonical:   s.Config.BaseURL + canonicalPath,
 			Image:       s.Config.BaseURL + "/static/og-default.png",
 		},
-		Nonce:      ri.nonce,
+		Nonce: ri.nonce,
+		// Pages with an island or the admin app replace this with their bundle.
+		Scripts:    []string{s.assets.URL("register-sw.js")},
 		Nav:        nav,
 		SignedIn:   ri.viewer.SignedIn(),
 		IsAdmin:    ri.viewer.Role == catalog.RoleAdmin,
