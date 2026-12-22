@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Zoom viewer test</title>
+<meta name="claude:search" content="A side-by-side speed test of two deep-zoom image viewers, OpenSeadragon and a small custom one, on a synthetic engraved test print. Pinch and drag the image, switch viewers, and run a timed zoom test.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<nav><a href="#gleam">Custom Gleam</a><a href="#osd">OpenSeadragon</a><a href="#osd-canvas">OSD canvas</a></nav>
+<div id="box" role="img" aria-label="Zoomable synthetic test print"></div>
+<div class="bar"><button id="in">Zoom in</button><button id="minus">Zoom out</button><button id="home">Reset</button><button id="test">Run test</button></div>
+<p id="out" role="status">loading…</p>
+<script type="module" src="app.js"></script>
+</body></html>
