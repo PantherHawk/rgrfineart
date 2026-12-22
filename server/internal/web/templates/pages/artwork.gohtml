@@ -6,13 +6,20 @@
 <li><span aria-current="page">{{.Work.Title}}</span></li>
 </ol></nav>
 <article class="artwork">
-<div class="thumb">{{template "img" .Img}}</div>
+<div><div class="thumb">{{template "img" .Img}}</div>
+<p><button type="button" class="ghost" popovertarget="viewer" command="show-modal" commandfor="viewer">View larger</button></p></div>
 <div>
 <h1>{{.Work.Title}}</h1>
 <p class="byline"><a href="/artists/{{.Artist.Slug}}">{{.Caption}}</a></p>
 <p class="price" data-testid="price">{{if .PriceLink}}<a href="{{.SignInURL}}">{{.PriceText}}</a>{{else}}{{.PriceText}}{{end}}</p>
 {{if .OnHold}}<p><span class="badge hold">On hold</span></p>{{end}}
-{{if .CanInquire}}<p><a class="btn" href="/contact?artwork={{.Work.Slug}}">Inquire about this work</a></p>{{end}}
+<div class="actions">
+{{if .InquiryForm}}<button type="button" popovertarget="inquire" command="show-modal" commandfor="inquire">Inquire</button>{{else if .CanInquire}}<a class="btn" href="/contact?artwork={{.Work.Slug}}">Inquire about this work</a>{{end}}
+{{if .SignedIn}}<form method="post" action="/artworks/{{.Work.Slug}}/favorite">
+<input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="action" value="{{if .Saved}}remove{{else}}add{{end}}">
+<button type="submit" class="ghost" aria-pressed="{{.Saved}}"><span aria-hidden="true">{{if .Saved}}♥{{else}}♡{{end}}&nbsp;</span>{{if .Saved}}Saved{{else}}Save{{end}}</button>
+</form>{{else}}<a class="btn ghost" href="{{.SignInURL}}"><span aria-hidden="true">♡&nbsp;</span>Save</a>{{end}}
+</div>
 {{if .Details}}<dl class="details">{{range .Details}}<dt>{{.Label}}</dt><dd>{{.Value}}</dd>{{end}}</dl>{{end}}
 {{range .Notes}}<p>{{.}}</p>{{end}}
 {{if .Tags}}<h2 class="vh">Subjects</h2><ul class="tags">{{range .Tags}}<li><a href="{{.Path}}">{{.Name}}</a></li>{{end}}</ul>{{end}}
@@ -20,5 +27,23 @@
 </article>
 {{if .More}}<section class="section" aria-labelledby="more-h"><h2 id="more-h">More by {{.Artist.DisplayName}}</h2>
 <ul class="works">{{range .More}}{{template "card" .}}{{end}}</ul></section>{{end}}
+<dialog id="viewer" class="viewer" popover aria-label="{{.Work.Title}} by {{.Artist.DisplayName}}">
+<button type="button" class="ghost" popovertarget="viewer" popovertargetaction="hide" command="close" commandfor="viewer">Close</button>
+{{template "img" .Large}}
+</dialog>
+{{if .InquiryForm}}<dialog id="inquire" class="sheet-dialog" popover aria-labelledby="inquire-h">
+<button type="button" class="ghost" popovertarget="inquire" popovertargetaction="hide" command="close" commandfor="inquire">Close</button>
+<h2 id="inquire-h">Inquire about {{.Work.Title}}</h2>
+<p>We will reply with availability, condition details and shipping.</p>
+<form method="post" action="/contact">
+{{if .CSRF}}<input type="hidden" name="csrf" value="{{.CSRF}}">{{end}}
+<input type="hidden" name="kind" value="general"><input type="hidden" name="artwork" value="{{.Work.Slug}}">
+<div class="field"><label for="inq-name">Name</label><input id="inq-name" name="name" autocomplete="name" value="{{.Name}}"></div>
+<div class="field"><label for="inq-email">Email</label><input id="inq-email" name="email" type="email" autocomplete="email" required value="{{.Email}}"></div>
+<div class="field"><label for="inq-message">Message</label><textarea id="inq-message" name="message" rows="5" required></textarea></div>
+<div class="hp" aria-hidden="true"><label for="inq-website">Leave this field empty</label><input id="inq-website" name="website" tabindex="-1" autocomplete="off"></div>
+<button type="submit">Send inquiry</button>
+</form>
+</dialog>{{end}}
 </div>
 {{end}}

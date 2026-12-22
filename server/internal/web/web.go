@@ -125,6 +125,12 @@ type server struct {
 // New returns the root handler with all middleware applied. It panics if the
 // embedded templates or assets are broken, which is a build-time bug.
 func New(d Deps) http.Handler {
+	s := build(d)
+	return s.middleware(s.routes())
+}
+
+// build assembles the server; tests use it to add assets before routing.
+func build(d Deps) *server {
 	s := &server{Deps: d, log: d.Log}
 	s.Config.AuthProviders = s.Config.AuthProviders[:0:0]
 	for name := range d.Providers {
@@ -141,7 +147,7 @@ func New(d Deps) http.Handler {
 	if s.tpl, err = parseTemplates(s.assets); err != nil {
 		panic("web: parse templates: " + err.Error())
 	}
-	return s.middleware(s.routes())
+	return s
 }
 
 func (s *server) routes() http.Handler {
@@ -180,6 +186,8 @@ func (s *server) routes() http.Handler {
 	for _, m := range []string{"GET", "POST", "PUT", "PATCH", "DELETE"} {
 		mux.HandleFunc(m+" /api/admin/", s.adminAPI)
 	}
+	mux.HandleFunc("POST /artworks/{slug}/favorite", s.favoriteForm)
+	get("/api/search", s.apiSearch)
 	mux.HandleFunc("POST /api/favorites/{slug}", s.favoriteAdd)
 	mux.HandleFunc("DELETE /api/favorites/{slug}", s.favoriteRemove)
 

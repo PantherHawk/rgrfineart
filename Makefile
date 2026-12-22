@@ -1,4 +1,4 @@
-.PHONY: deps fmt lint test test-go test-gleam uat build run dev clean
+.PHONY: deps fmt lint test test-go test-gleam uat build build-uat islands run dev clean
 
 deps:
 	cd server && go mod download
@@ -23,13 +23,17 @@ test-go:
 test-gleam:
 	cd web && gleam test
 
-# Bundle islands into server/internal/web/static (M5)
-build:
+# Bundle the Gleam islands into the files the Go binary embeds.
+ESBUILD := npx -y esbuild@0.28.2
+islands:
 	cd web && gleam build --target javascript
+	cd web && $(ESBUILD) entry.mjs --bundle --minify --format=esm --outfile=../server/internal/web/static/islands.js
+
+build: islands
 	cd server && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../bin/rgr ./cmd/rgr
 
 # UAT build includes the fake sign-in provider; NEVER used for staging/prod.
-build-uat:
+build-uat: islands
 	cd server && CGO_ENABLED=0 go build -tags devauth -o ../bin/rgr-uat ./cmd/rgr
 
 run: build

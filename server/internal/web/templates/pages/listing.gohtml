@@ -1,22 +1,22 @@
 {{define "content"}}
 <div class="wrap">
-<div class="hero" style="padding-bottom:0"><h1>{{.Heading}}</h1>{{if .Intro}}<p>{{.Intro}}</p>{{end}}</div>
+<div class="hero hero-tight"><h1>{{.Heading}}</h1>{{if .Intro}}<p>{{.Intro}}</p>{{end}}</div>
 {{if .Search}}<form class="search" action="/search" method="get" role="search">
 <label class="vh" for="q">Search the catalogue</label>
 <input id="q" type="search" name="q" value="{{.Query}}" placeholder="Artist, title, subject…" autocomplete="off">
 <button type="submit">Search</button>
 </form>{{end}}
-<div class="layout">
+<div class="layout"{{if .Island}} data-island="search"{{end}}>
 <div>
 <div class="toolbar">
-<p data-testid="result-count" role="status" style="margin:0">{{plural .Total "work" "works"}}</p>
+<p data-testid="result-count" role="status" class="count-line">{{plural .Total "work" "works"}}</p>
 {{if .Active}}<form action="{{.Action}}" method="get"><button type="submit" class="ghost">Clear filters</button></form>{{end}}
 </div>
 {{if .Cards}}<ul class="works">{{range .Cards}}{{template "card" .}}{{end}}</ul>
 {{else}}<div class="notice"><p>No works match.{{if .Active}} Try removing a filter.{{end}}</p></div>{{end}}
 {{if or .PrevURL .NextURL}}<nav class="pager" aria-label="Pages">
 {{if .PrevURL}}<a class="btn ghost" href="{{.PrevURL}}" rel="prev">Previous</a>{{end}}
-<span class="muted" style="align-self:center">Page {{.Page}} of {{.Pages}}</span>
+<span class="muted page-of">Page {{.Page}} of {{.Pages}}</span>
 {{if .NextURL}}<a class="btn ghost" href="{{.NextURL}}" rel="next">Next</a>{{end}}
 </nav>{{end}}
 </div>
@@ -25,12 +25,13 @@
 {{if .Query}}<input type="hidden" name="q" value="{{.Query}}">{{end}}
 <div class="field"><label for="sort">Sort by</label>
 <select id="sort" name="sort">{{range .Sorts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></div>
-{{range .Groups}}<details{{if .Open}} open{{end}}><summary>{{.Title}}</summary>
+{{range .Groups}}<details aria-label="{{.Title}}"{{if .Open}} open{{end}}><summary>{{.Title}}</summary>
 <ul>{{$k := .Key}}{{range .Values}}<li><label><input type="checkbox" name="{{$k}}" value="{{.Value}}"{{if .Checked}} checked{{end}}> <span>{{.Label}}</span><span class="count">{{.Count}}</span></label></li>{{end}}</ul>
 </details>{{end}}
 <p><button type="submit">Apply filters</button></p>
 </form>
 </aside>
 </div>
+{{if .Island}}<script type="application/json" id="search-state" nonce="{{.Nonce}}">{{.State}}</script>{{end}}
 </div>
 {{end}}

@@ -1,6 +1,6 @@
 {{define "img"}}{{if .Sources}}<picture>{{$sizes := .Sizes}}{{range .Sources}}<source type="{{.Type}}" srcset="{{.Srcset}}" sizes="{{$sizes}}">{{end}}<img src="{{.Src}}" srcset="{{.Srcset}}" sizes="{{.Sizes}}" width="{{.Width}}" height="{{.Height}}" alt="{{.Alt}}" loading="{{if .Eager}}eager{{else}}lazy{{end}}" decoding="async"{{if .Eager}} fetchpriority="high"{{end}}></picture>{{else}}<img src="{{.Src}}" width="{{.Width}}" height="{{.Height}}" alt="{{.Alt}}" loading="{{if .Eager}}eager{{else}}lazy{{end}}" decoding="async"{{if .Eager}} fetchpriority="high"{{end}}>{{end}}{{end}}
 
-{{define "card"}}<li class="work{{if .Teaser}} teaser{{end}}"><a href="{{.Href}}"><div class="thumb">{{template "img" .Img}}</div><div class="cap"><span class="t">{{.Title}}</span>{{if .ArtistLine}}<span class="muted">{{.ArtistLine}}</span><br>{{end}}{{if .Detail}}<span class="muted">{{.Detail}}</span>{{end}}{{if .Badge}}<br><span class="badge {{.BadgeClass}}">{{.Badge}}</span>{{end}}</div></a></li>{{end}}
+{{define "card"}}<li class="work{{if .Teaser}} teaser{{end}}"><a href="{{.Href}}"><div class="thumb">{{template "img" .Img}}</div><div class="cap"><span class="t">{{.Title}}</span>{{if .ArtistLine}}<span class="muted">{{.ArtistLine}}</span><br>{{end}}{{if .Detail}}<span class="muted">{{.Detail}}</span>{{end}}{{if .Price}}<span class="line">{{.Price}}</span>{{end}}{{if .Badge}}<br><span class="badge {{.BadgeClass}}">{{.Badge}}</span>{{end}}</div></a></li>{{end}}
 
 {{define "base"}}<!doctype html>
 <html lang="en">
@@ -32,6 +32,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header"><div class="wrap bar">
 <a class="brand" href="/">Robert Rosenthal Fine Arts</a>
+<button type="button" class="ghost menu-open" popovertarget="menu">Menu</button>
 <nav aria-label="Main"><ul class="nav">
 <li><a href="/artworks"{{if eq .Nav "artworks"}} aria-current="page"{{end}}>Artworks</a></li>
 <li><a href="/artists"{{if eq .Nav "artists"}} aria-current="page"{{end}}>Artists</a></li>
@@ -43,6 +44,11 @@
 <div class="account">{{if .SignedIn}}<details class="menu"><summary role="button" aria-label="Account menu">Account</summary>
 <div class="sheet"><a href="/account">Your account</a><a href="/account/favorites">My collection</a>{{if .IsAdmin}}<a href="/admin">Admin</a>{{end}}
 <form method="post" action="/auth/signout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="linklike">Sign out</button></form></div></details>{{else}}<a href="{{.SignInURL}}">Sign in</a>{{end}}</div>
+</div>
+<div id="menu" class="menu-sheet" popover role="dialog" aria-label="Menu">
+<button type="button" class="ghost" popovertarget="menu" popovertargetaction="hide">Close</button>
+<ul><li><a href="/artworks">Artworks</a></li><li><a href="/artists">Artists</a></li><li><a href="/subjects">Subjects</a></li><li><a href="/recent">Recent</a></li><li><a href="/about">About</a></li><li><a href="/search">Search</a></li>
+<li>{{if .SignedIn}}<a href="/account">Your account</a>{{else}}<a href="{{.SignInURL}}">Sign in</a>{{end}}</li></ul>
 </div></header>
 <main id="main" tabindex="-1">
 {{template "content" .}}
