@@ -1,6 +1,9 @@
 {{define "content"}}
-<div class="wrap prose">
-<h1>Admin</h1>
-<p>The gallery admin tools arrive in a later release.</p>
+<div class="wrap admin">
+<nav class="admin-nav" aria-label="Admin">
+<a href="/admin">Dashboard</a><a href="/admin/artworks">Artworks</a><a href="/admin/artists">Artists</a><a href="/admin/inquiries">Inquiries</a><a href="/admin/analytics">Analytics</a><a href="/admin/people">People</a>
+</nav>
+<div id="admin-app" data-csrf="{{.CSRF}}"><p>Loading…</p></div>
+<noscript><p>The gallery admin tools need JavaScript.</p></noscript>
 </div>
 {{end}}

@@ -610,15 +610,13 @@ func (s *server) offline(w http.ResponseWriter, r *http.Request) {
 	s.render(w, "offline", v, http.StatusOK)
 }
 
+// adminShell serves every /admin address; the Gleam app reads the path.
 func (s *server) adminShell(w http.ResponseWriter, r *http.Request) {
-	v := s.newBase(r, "", "Admin", "Gallery administration.", "/admin")
+	v := s.newBase(r, "admin", "Admin", "Gallery administration.", "/admin")
 	v.Meta.NoIndex = true
+	v.Scripts = []string{s.assets.URL("admin.js")}
 	private(w)
 	s.render(w, "admin", v, http.StatusOK)
-}
-
-func (s *server) adminAPI(w http.ResponseWriter, r *http.Request) {
-	s.jsonError(w, http.StatusNotImplemented, "not implemented yet")
 }
 
 // --- favourites API ---------------------------------------------------------

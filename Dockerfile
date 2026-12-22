@@ -7,7 +7,8 @@ COPY web/gleam.toml web/manifest.toml ./
 RUN gleam deps download
 COPY web/ ./
 RUN gleam build --target javascript \
- && npx -y esbuild@0.28.2 entry.mjs --bundle --minify --format=esm --outfile=/out/islands.js
+ && npx -y esbuild@0.28.2 entry.mjs --bundle --minify --format=esm --outfile=/out/islands.js \
+ && npx -y esbuild@0.28.2 admin.mjs --bundle --minify --format=esm --outfile=/out/admin.js
 
 # ---- server: Go ---------------------------------------------------------------
 FROM golang:1.27-alpine AS gobuild
@@ -15,7 +16,7 @@ WORKDIR /src/server
 COPY server/go.mod server/go.sum* ./
 RUN go mod download
 COPY server/ ./
-COPY --from=islands /out/islands.js ./internal/web/static/islands.js
+COPY --from=islands /out/islands.js /out/admin.js ./internal/web/static/
 ARG TAGS=""
 RUN CGO_ENABLED=0 go build -tags "${TAGS}" -trimpath -ldflags="-s -w" -o /out/rgr ./cmd/rgr
 
@@ -29,7 +30,7 @@ WORKDIR /src/server
 COPY server/go.mod server/go.sum* ./
 RUN go mod download
 COPY server/ ./
-COPY --from=islands /out/islands.js ./internal/web/static/islands.js
+COPY --from=islands /out/islands.js /out/admin.js ./internal/web/static/
 RUN CGO_ENABLED=0 go build -tags devauth -trimpath -o /out/rgr ./cmd/rgr
 
 FROM gcr.io/distroless/static-debian12:nonroot AS uat

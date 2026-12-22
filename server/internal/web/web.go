@@ -15,6 +15,7 @@ import (
 	"github.com/pantherhawk/rgrfineart/server/internal/auth"
 	"github.com/pantherhawk/rgrfineart/server/internal/catalog"
 	"github.com/pantherhawk/rgrfineart/server/internal/inquiry"
+	"github.com/pantherhawk/rgrfineart/server/internal/media"
 	"github.com/pantherhawk/rgrfineart/server/internal/seo"
 )
 
@@ -104,7 +105,10 @@ type Deps struct {
 	Sessions   Sessions
 	Favorites  Favorites
 	Accounts   Accounts
-	Inquiries  Inquiries // optional: the contact form is unavailable without it
+	Inquiries  Inquiries     // optional: the contact form is unavailable without it
+	Admin      Admin         // optional: the admin API
+	Media      media.Storage // optional: image uploads
+	ImageFiles http.Handler  // optional: serves /img/ when images are on local disk
 	TrustProxy bool
 	// Providers are the configured OIDC verifiers by name ("google", "apple").
 	// The sign-in page offers exactly these.
@@ -183,8 +187,10 @@ func (s *server) routes() http.Handler {
 	s.devRoutes(mux)
 
 	get("/admin", s.adminShell)
-	for _, m := range []string{"GET", "POST", "PUT", "PATCH", "DELETE"} {
-		mux.HandleFunc(m+" /api/admin/", s.adminAPI)
+	get("/admin/", s.adminShell)
+	s.adminRoutes(mux)
+	if s.ImageFiles != nil {
+		get("/img/", http.StripPrefix("/img", s.ImageFiles).ServeHTTP)
 	}
 	mux.HandleFunc("POST /artworks/{slug}/favorite", s.favoriteForm)
 	get("/api/search", s.apiSearch)

@@ -136,3 +136,9 @@ dialog::backdrop{background:rgb(0 0 0/.6)}
 @media (max-width:640px){.menu-open{display:inline-flex}}
 .hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 .err{color:#b00020;margin:.25rem 0 0}
+
+.admin{padding-block:24px}.admin-nav{display:flex;flex-wrap:wrap;gap:4px 20px;border-bottom:1px solid var(--line,#e6e6e6);margin-bottom:24px}.admin-nav a{display:inline-flex;align-items:center;min-height:44px}
+.admin form{display:grid;gap:4px;max-width:36rem}.admin label{margin-top:12px}.admin input,.admin select,.admin textarea{font:inherit;min-height:44px;padding:8px;border:1px solid var(--line,#e6e6e6);background:transparent;color:inherit}
+.admin input[type=checkbox]{width:24px;min-height:24px;justify-self:start}.admin label[for=framed]{min-height:44px}.admin button{min-height:44px;padding:0 16px;justify-self:start;cursor:pointer}.admin .scroll{overflow-x:auto}.admin table{border-collapse:collapse;width:100%}
+.admin th,.admin td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line,#e6e6e6);vertical-align:top}.admin .chips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0}
+.admin .thumbs{display:flex;flex-wrap:wrap;gap:16px;list-style:none;padding:0}.admin .thumbs img{width:160px;height:auto;display:block}.admin [role=alert]{color:#a40000;font-weight:600}
