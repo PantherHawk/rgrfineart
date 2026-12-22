@@ -3,6 +3,7 @@ package web
 import (
 	"errors"
 	"fmt"
+	"html/template"
 	"net/http"
 	"net/url"
 	"slices"
@@ -101,6 +102,8 @@ type gridView struct {
 	Active           bool // any user-chosen filter applied
 	Query            string
 	Sort             string
+	items            []catalog.Artwork
+	artists          map[string]catalog.Artist
 }
 
 var facetTitles = []struct{ key, title string }{
@@ -127,7 +130,7 @@ func (s *server) buildGrid(w http.ResponseWriter, r *http.Request, user catalog.
 		s.serverError(w, r, err)
 		return gridView{}, false
 	}
-	g := gridView{Total: page.Total, Page: max(f.Page, 1), Query: user.Query, Sort: string(user.Sort)}
+	g := gridView{items: page.Items, artists: artists, Total: page.Total, Page: max(f.Page, 1), Query: user.Query, Sort: string(user.Sort)}
 	for _, a := range page.Items {
 		g.Cards = append(g.Cards, s.cardFor(a, artists, v))
 	}
@@ -208,7 +211,10 @@ type listingView struct {
 	gridView
 	Heading, Intro, Action string
 	Search                 bool
-	Crumbs                 []seo.Crumb
+	// Island is set on pages the search island takes over; State is its input.
+	Island bool
+	State  template.JS
+	Crumbs []seo.Crumb
 }
 
 // listing renders any filterable grid page.
@@ -244,6 +250,23 @@ func (s *server) listing(w http.ResponseWriter, r *http.Request, nav, heading, i
 	}
 	if len(items) > 0 && !isSearchPage(r) {
 		v.JSONLD = jsonld(seo.ItemListJSONLD(s.Config.BaseURL, items))
+	}
+	// Cards show the same price line the island renders.
+	for i, a := range g.items {
+		if !v.Cards[i].Teaser {
+			v.Cards[i].Price = catalog.PriceLabel(a, info(r).viewer)
+			if a.Status == catalog.StatusSold {
+				v.Cards[i].Badge = ""
+			}
+		}
+	}
+	if script := s.islandScript(); script != "" && (r.URL.Path == "/artworks" || isSearchPage(r)) {
+		state, err := s.searchState(user, g, info(r).viewer)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		v.Island, v.State, v.Scripts = true, template.JS(state), []string{script} //nolint:gosec // G203: encoding/json escapes <, > and &
 	}
 	cache(w, r, ttlPage)
 	s.render(w, "listing", v, http.StatusOK)
@@ -315,19 +338,23 @@ type detail struct{ Label, Value string }
 
 type artworkView struct {
 	base
-	Work       catalog.Artwork
-	Artist     catalog.Artist
-	Caption    string
-	Img        imgView
-	PriceText  string
-	PriceLink  bool // guests: the price text links to sign-in
-	CanInquire bool
-	OnHold     bool
-	Details    []detail
-	Notes      []string
-	Tags       []tag
-	More       []card
-	Crumbs     []seo.Crumb
+	Work        catalog.Artwork
+	Artist      catalog.Artist
+	Caption     string
+	Img         imgView
+	PriceText   string
+	PriceLink   bool // guests: the price text links to sign-in
+	CanInquire  bool
+	OnHold      bool
+	Details     []detail
+	Notes       []string
+	Tags        []tag
+	More        []card
+	Crumbs      []seo.Crumb
+	Large       imgView // full-screen viewer
+	Saved       bool
+	InquiryForm bool
+	Name, Email string
 }
 
 type tag struct{ Name, Path string }
@@ -373,6 +400,18 @@ func (s *server) artwork(w http.ResponseWriter, r *http.Request) {
 	av.Meta.NoIndex = a.Status == catalog.StatusPreview || a.Status == catalog.StatusDraft
 	av.PriceText = catalog.PriceLabel(a, v)
 	av.PriceLink = !v.SignedIn() && a.Status != catalog.StatusSold
+	av.Large = s.picture(a, a.Title+" by "+artist.DisplayName, "100vw", false)
+	av.InquiryForm = av.CanInquire && s.Inquiries != nil
+	if ri := info(r); ri.sess != nil && s.Accounts != nil {
+		if u, err := s.Accounts.User(r.Context(), ri.sess.UserID); err == nil {
+			av.Name, av.Email = u.Name, u.Email
+		}
+		if slugs, err := s.Accounts.FavoriteSlugs(r.Context(), ri.sess.UserID); err == nil {
+			av.Saved = slices.Contains(slugs, a.Slug)
+		} else {
+			s.log.Error("favorite lookup", "err", err) // the page is still useful without it
+		}
+	}
 
 	framed := ""
 	if a.Framed {
@@ -633,4 +672,29 @@ func (s *server) favoriteRemove(w http.ResponseWriter, r *http.Request) {
 	}
 	noStore(w)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// favoriteForm is the Save button: a plain form post, so it needs no script.
+func (s *server) favoriteForm(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	slug := r.PathValue("slug")
+	v := info(r).viewer
+	if !v.SignedIn() {
+		http.Redirect(w, r, "/signin?next="+url.QueryEscape("/artworks/"+slug), http.StatusSeeOther)
+		return
+	}
+	a, _, err := s.Catalog.Artwork(r.Context(), slug)
+	if err != nil || !catalog.Visible(a, v, nowFunc()) || s.Favorites == nil {
+		s.notFound(w, r)
+		return
+	}
+	change := s.Favorites.Add
+	if r.PostFormValue("action") == "remove" {
+		change = s.Favorites.Remove
+	}
+	if err := change(r.Context(), v.UserID, a.Slug); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/artworks/"+url.PathEscape(a.Slug), http.StatusSeeOther)
 }

@@ -1,6 +1,11 @@
-//// Entry point bundled to /static/islands.js. Finds `[data-island]` nodes
-//// and starts the matching Lustre application on each (M5).
+//// Entry point for the browser bundle (see `make islands`).
+
+import rgr_web/islands/search
 
 pub fn main() -> Nil {
-  Nil
+  search.boot()
+  register_service_worker()
 }
+
+@external(javascript, "./rgr_web_ffi.mjs", "registerServiceWorker")
+fn register_service_worker() -> Nil

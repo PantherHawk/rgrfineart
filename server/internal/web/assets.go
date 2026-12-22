@@ -1,6 +1,8 @@
 package web
 
 import (
+	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -9,6 +11,7 @@ import (
 	"net/http"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -18,6 +21,7 @@ var staticFS embed.FS
 // asset is one servable file.
 type asset struct {
 	body        []byte
+	gzipped     []byte // precompressed copy of scripts and styles
 	contentType string
 	immutable   bool // content-hashed URL: cache forever
 }
@@ -97,7 +101,15 @@ func (a *assets) add(name string, body []byte) {
 	}
 	u := hashedName(name, body)
 	a.hashed[name] = u
-	a.byPath[u] = asset{body: body, contentType: ct, immutable: true}
+	var gz []byte
+	if ext := path.Ext(name); ext == ".js" || ext == ".css" {
+		var buf bytes.Buffer
+		zw, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression) // the level is a valid constant
+		_, _ = zw.Write(body)                                    // writes to memory cannot fail
+		_ = zw.Close()
+		gz = buf.Bytes()
+	}
+	a.byPath[u] = asset{body: body, gzipped: gz, contentType: ct, immutable: true}
 }
 
 // URL returns the hashed URL for a logical name, or the plain one if stable.
@@ -125,7 +137,16 @@ func (a *assets) serve(w http.ResponseWriter, r *http.Request) {
 	if strings.HasSuffix(r.URL.Path, "/sw.js") {
 		h.Set("Cache-Control", "no-cache") // browsers must re-check the worker script
 	}
+	body := f.body
+	if f.gzipped != nil {
+		h.Set("Vary", "Accept-Encoding")
+		if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			h.Set("Content-Encoding", "gzip")
+			body = f.gzipped
+		}
+	}
+	h.Set("Content-Length", strconv.Itoa(len(body)))
 	if r.Method == http.MethodGet {
-		_, _ = w.Write(f.body)
+		_, _ = w.Write(body)
 	}
 }

@@ -235,6 +235,7 @@ func (s *server) ogImage(a catalog.Artwork) string {
 type card struct {
 	Href, Title, ArtistLine, Detail string
 	Badge, BadgeClass               string
+	Price                           string // listing pages only
 	Teaser                          bool
 	Img                             imgView
 }
