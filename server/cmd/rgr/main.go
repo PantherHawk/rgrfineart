@@ -106,7 +106,7 @@ func inquiries(st *store.Store, log *slog.Logger) *inquiry.Service {
 	}
 	return &inquiry.Service{
 		Repo: st, Mail: mailer, Captcha: inquiry.AllowAll{},
-		Limit: inquiry.NewLimiter(5, 2*time.Minute), Notify: env("NOTIFY_EMAIL", "owner@rgrfinearts.test"),
+		Limit: inquiry.NewLimiter(inquiryBurst, 2*time.Minute), Notify: env("NOTIFY_EMAIL", "owner@rgrfinearts.test"),
 		Now: time.Now,
 	}
 }
