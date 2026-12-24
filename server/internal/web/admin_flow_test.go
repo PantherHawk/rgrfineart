@@ -104,7 +104,7 @@ func newAdmin(t *testing.T) (admin, guest client, st *store.Store) {
 	h := web.New(web.Deps{
 		Config:  web.Config{Env: seo.EnvProd, BaseURL: base, ImgBase: base + "/img"},
 		Catalog: st, Sessions: st, Favorites: st, Accounts: st,
-		Admin: st, Media: local, ImageFiles: local.Handler(),
+		Admin: st, Analytics: st, Media: local, ImageFiles: local.Handler(),
 	})
 	return client{t, h, tok, sess.CSRF}, client{t: t, h: h}, st
 }

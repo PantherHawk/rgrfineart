@@ -260,6 +260,9 @@ func (s *server) listing(w http.ResponseWriter, r *http.Request, nav, heading, i
 			}
 		}
 	}
+	if isSearchPage(r) {
+		s.noteMiss(r, g.Total)
+	}
 	if script := s.islandScript(); script != "" && (r.URL.Path == "/artworks" || isSearchPage(r)) {
 		state, err := s.searchState(user, g, info(r).viewer)
 		if err != nil {

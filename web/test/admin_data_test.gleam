@@ -50,3 +50,14 @@ pub fn subjects_are_not_repeated_test() {
   assert data.add_subject(["New York"], "  ") == ["New York"]
   assert data.add_subject([], " Night ") == ["Night"]
 }
+
+pub fn report_decodes_into_tables_test() {
+  let row = "[{\"label\":\"/\",\"views\":3,\"visitors\":2}]"
+  let body =
+    "{\"pages\":"
+    <> row
+    <> ",\"days\":[],\"works\":[],\"artists\":[],\"referrers\":[],\"misses\":[],\"countries\":[],\"devices\":[],\"bot_views\":4}"
+  let assert Ok(#([pages, ..], 4)) = json.parse(body, data.report_decoder())
+  let assert [row] = pages.rows
+  assert row.cells == ["/", "3", "2"]
+}
