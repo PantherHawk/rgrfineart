@@ -44,6 +44,9 @@ test.describe("Mobile visitor", () => {
     const manifest = await (await request.get(href!)).json();
     expect(manifest.display).toBe("standalone");
     expect(manifest.icons.some((i: { sizes: string }) => i.sizes === "512x512")).toBe(true);
+    // Content pages ship no JavaScript (DESIGN §9), so the service worker
+    // starts on the first page that has an island.
+    await page.goto("/artworks");
     const sw = await page.evaluate(async () => {
       const reg = await navigator.serviceWorker.ready;
       return !!reg.active;

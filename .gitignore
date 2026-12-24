@@ -43,4 +43,5 @@ tmp/
 !.env.example
 web/build/
 server/internal/web/static/islands.js
+server/internal/web/static/admin.js
 .DS_Store

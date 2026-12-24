@@ -171,22 +171,19 @@ type imgView struct {
 	Eager         bool
 }
 
-// Variant URLs are {ImgBase}/{key}/{width}.{avif|webp|jpg}; the media
-// pipeline (M6) writes exactly these.
+// Variant URLs are {ImgBase}/{key}/{width}.jpg; the media pipeline writes
+// exactly these.
 func (s *server) variantURL(key string, width int, ext string) string {
 	return fmt.Sprintf("%s/%s/%d.%s", s.Config.ImgBase, key, width, ext)
 }
 
-// publicWidths are the variant widths anyone may fetch (not the gated ones).
-func publicWidths(limit int) []int {
+// publicWidths are the widths the pipeline wrote for an original of this width
+// that anyone may fetch (not the gated ones).
+func publicWidths(original int) []int {
 	var out []int
-	for _, w := range media.Widths {
-		if w >= media.GatedWidth {
-			break
-		}
-		out = append(out, w)
-		if w >= limit {
-			break
+	for _, w := range media.VariantWidths(original) {
+		if w < media.GatedWidth {
+			out = append(out, w)
 		}
 	}
 	return out
@@ -213,11 +210,10 @@ func (s *server) picture(a catalog.Artwork, alt, sizes string, eager bool) imgVi
 	}
 	fallback := widths[len(widths)-1]
 	return imgView{
-		Sources: []source{{"image/avif", srcset("avif")}, {"image/webp", srcset("webp")}},
-		Src:     template.URL(s.variantURL(im.Key, fallback, "jpg")), //nolint:gosec // G203: built from our own storage key
-		Srcset:  srcset("jpg"),
-		Sizes:   sizes,
-		Width:   im.Width, Height: im.Height,
+		Src:    template.URL(s.variantURL(im.Key, fallback, "jpg")), //nolint:gosec // G203: built from our own storage key
+		Srcset: srcset("jpg"),
+		Sizes:  sizes,
+		Width:  im.Width, Height: im.Height,
 		Alt: alt, Eager: eager,
 	}
 }
@@ -227,7 +223,14 @@ func (s *server) ogImage(a catalog.Artwork) string {
 	if len(a.Images) == 0 || s.Config.ImgBase == "" {
 		return s.Config.BaseURL + "/static/og-default.png"
 	}
-	return s.variantURL(a.Images[0].Key, 1280, "jpg")
+	widths := publicWidths(a.Images[0].Width)
+	best := widths[0]
+	for _, w := range widths {
+		if w <= 1280 {
+			best = w
+		}
+	}
+	return s.variantURL(a.Images[0].Key, best, "jpg")
 }
 
 // --- cards ------------------------------------------------------------------

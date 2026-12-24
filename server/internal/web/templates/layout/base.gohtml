@@ -32,7 +32,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header"><div class="wrap bar">
 <a class="brand" href="/">Robert Rosenthal Fine Arts</a>
-<button type="button" class="ghost menu-open" popovertarget="menu">Menu</button>
+{{if ne .Nav "admin"}}<button type="button" class="ghost menu-open" popovertarget="menu">Menu</button>
 <nav aria-label="Main"><ul class="nav">
 <li><a href="/artworks"{{if eq .Nav "artworks"}} aria-current="page"{{end}}>Artworks</a></li>
 <li><a href="/artists"{{if eq .Nav "artists"}} aria-current="page"{{end}}>Artists</a></li>
@@ -40,16 +40,16 @@
 <li><a href="/recent"{{if eq .Nav "recent"}} aria-current="page"{{end}}>Recent</a></li>
 <li><a href="/about"{{if eq .Nav "about"}} aria-current="page"{{end}}>About</a></li>
 <li><form action="/search" method="get" role="search"><button type="submit" class="linklike">Search</button></form></li>
-</ul></nav>
+</ul></nav>{{end}}
 <div class="account">{{if .SignedIn}}<details class="menu"><summary role="button" aria-label="Account menu">Account</summary>
 <div class="sheet"><a href="/account">Your account</a><a href="/account/favorites">My collection</a>{{if .IsAdmin}}<a href="/admin">Admin</a>{{end}}
 <form method="post" action="/auth/signout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="linklike">Sign out</button></form></div></details>{{else}}<a href="{{.SignInURL}}">Sign in</a>{{end}}</div>
 </div>
-<div id="menu" class="menu-sheet" popover role="dialog" aria-label="Menu">
+{{if ne .Nav "admin"}}<div id="menu" class="menu-sheet" popover role="dialog" aria-label="Menu">
 <button type="button" class="ghost" popovertarget="menu" popovertargetaction="hide">Close</button>
 <ul><li><a href="/artworks">Artworks</a></li><li><a href="/artists">Artists</a></li><li><a href="/subjects">Subjects</a></li><li><a href="/recent">Recent</a></li><li><a href="/about">About</a></li><li><a href="/search">Search</a></li>
 <li>{{if .SignedIn}}<a href="/account">Your account</a>{{else}}<a href="{{.SignInURL}}">Sign in</a>{{end}}</li></ul>
-</div></header>
+</div>{{end}}</header>
 <main id="main" tabindex="-1">
 {{template "content" .}}
 </main>

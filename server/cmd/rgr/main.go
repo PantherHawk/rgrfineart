@@ -4,7 +4,10 @@
 //
 //	APP_ENV        dev | test | staging | production
 //	BASE_URL       public origin, e.g. https://rgrfinearts20.fly.dev
-//	IMG_BASE       image CDN origin
+//	IMG_BASE       image origin (default BASE_URL/img, served from disk)
+//	MEDIA_DIR      image files (default: "media" beside the database)
+//	R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_IMAGES_BUCKET /
+//	R2_PRIVATE_BUCKET  store images in R2 instead (IMG_BASE is then required)
 //	DB_PATH        SQLite file (default /data/rgr.db)
 //	ADMIN_EMAILS   comma-separated admin allow-list
 //	SESSION_KEY    32+ random bytes, base64 (state cookie HMAC)
@@ -25,11 +28,14 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/pantherhawk/rgrfineart/server/internal/auth"
 	"github.com/pantherhawk/rgrfineart/server/internal/inquiry"
+	"github.com/pantherhawk/rgrfineart/server/internal/media"
 	"github.com/pantherhawk/rgrfineart/server/internal/seo"
 	"github.com/pantherhawk/rgrfineart/server/internal/store"
 	"github.com/pantherhawk/rgrfineart/server/internal/web"
@@ -105,6 +111,24 @@ func inquiries(st *store.Store, log *slog.Logger) *inquiry.Service {
 	}
 }
 
+// imageStorage picks R2 when it is fully configured, otherwise local disk
+// (with a handler to serve it).
+func imageStorage(dbPath, imgBase string) (media.Storage, http.Handler, error) {
+	r2 := &media.R2{AccessKey: os.Getenv("R2_ACCESS_KEY_ID"), SecretKey: os.Getenv("R2_SECRET_ACCESS_KEY"),
+		Public: os.Getenv("R2_IMAGES_BUCKET"), Private: os.Getenv("R2_PRIVATE_BUCKET")}
+	if r2.Public == "" && r2.Private == "" {
+		local := media.NewLocal(env("MEDIA_DIR", filepath.Join(filepath.Dir(dbPath), "media")))
+		return local, local.Handler(), nil
+	}
+	account := os.Getenv("R2_ACCOUNT_ID")
+	if account == "" || r2.AccessKey == "" || r2.SecretKey == "" || r2.Public == "" || r2.Private == "" ||
+		r2.Public == r2.Private || imgBase == "" {
+		return nil, nil, errors.New("R2 images need R2_ACCOUNT_ID, both keys, two different buckets and IMG_BASE")
+	}
+	r2.Endpoint = "https://" + account + ".r2.cloudflarestorage.com"
+	return r2, nil, nil
+}
+
 // purgeSessions removes expired session rows once an hour.
 func purgeSessions(ctx context.Context, st *store.Store, log *slog.Logger) {
 	t := time.NewTicker(time.Hour)
@@ -128,7 +152,8 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	st, err := store.Open(ctx, env("DB_PATH", "/data/rgr.db"))
+	dbPath := env("DB_PATH", "/data/rgr.db")
+	st, err := store.Open(ctx, dbPath)
 	if err != nil {
 		log.Error("open store", "err", err)
 		os.Exit(1)
@@ -163,11 +188,20 @@ func main() {
 	}
 	log.Info("auth providers", "enabled", names)
 
+	storage, imageFiles, err := imageStorage(dbPath, os.Getenv("IMG_BASE"))
+	if err != nil {
+		log.Error("image storage", "err", err)
+		os.Exit(1)
+	}
+
 	h := web.New(web.Deps{
+		Admin:      st,
+		Media:      storage,
+		ImageFiles: imageFiles,
 		Config: web.Config{
 			Env:     appEnv,
 			BaseURL: baseURL,
-			ImgBase: env("IMG_BASE", "http://localhost:8080/img"),
+			ImgBase: env("IMG_BASE", strings.TrimSuffix(baseURL, "/")+"/img"),
 		},
 		Catalog:     st,
 		Sessions:    st,

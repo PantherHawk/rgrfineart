@@ -28,6 +28,7 @@ ESBUILD := npx -y esbuild@0.28.2
 islands:
 	cd web && gleam build --target javascript
 	cd web && $(ESBUILD) entry.mjs --bundle --minify --format=esm --outfile=../server/internal/web/static/islands.js
+	cd web && $(ESBUILD) admin.mjs --bundle --minify --format=esm --outfile=../server/internal/web/static/admin.js
 
 build: islands
 	cd server && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../bin/rgr ./cmd/rgr

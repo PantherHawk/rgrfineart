@@ -28,19 +28,7 @@ jobs:
         run: docker build --target uat -t rgr:uat .
 
       - name: Start app with sample data
-        run: |
-          SESSION_KEY="$(openssl rand -base64 32)"
-          docker run -d --name rgr -p 8080:8080 \
-            -e APP_ENV=test \
-            -e BASE_URL=http://localhost:8080 \
-            -e IMG_BASE=http://localhost:8080/img \
-            -e DB_PATH=/tmp/uat.db \
-            -e SEED_FIXTURES=/app/fixtures/catalog.json \
-            -e ADMIN_EMAILS=owner@rgrfinearts.test \
-            -e SESSION_KEY="$SESSION_KEY" \
-            rgr:uat
-          for _ in $(seq 1 30); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
-          docker logs rgr | tail -20
+        run: e2e/start-app.sh
 
       - uses: actions/setup-node@v7
         with:
@@ -51,11 +39,25 @@ jobs:
         working-directory: e2e
         run: npm ci && npx playwright install --with-deps chromium webkit
 
-      - name: Run UAT
+      - name: Run UAT (visitors)
         working-directory: e2e
         env:
           BASE_URL: http://localhost:8080
-        run: npx playwright test
+        run: npx playwright test --grep-invert "Owner \(admin\)"
+
+      # The owner tests publish works, which would change what visitor tests
+      # see. They get their own app with an empty database, and their own
+      # report, so neither run overwrites the other.
+      - name: Run UAT (owner, fresh app)
+        if: ${{ !cancelled() }}
+        working-directory: e2e
+        env:
+          BASE_URL: http://localhost:8080
+        run: |
+          if [ -f results.json ]; then mv results.json results-visitors.json; fi
+          docker logs rgr > app-visitors.log 2>&1
+          ./start-app.sh
+          PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report-owner npx playwright test tests/admin.spec.ts --output=test-results-owner
 
       - name: Upload report, screenshots, traces
         if: always()
@@ -64,7 +66,10 @@ jobs:
           name: uat-report
           path: |
             e2e/playwright-report
+            e2e/playwright-report-owner
             e2e/test-results
+            e2e/test-results-owner
+            e2e/app-visitors.log
           retention-days: 14
 
       - name: Comment summary on PR
@@ -74,19 +79,23 @@ jobs:
           script: |
             const fs = require('fs');
             let body = '### 🧑‍🎨 User acceptance tests\n';
-            try {
-              const r = JSON.parse(fs.readFileSync('e2e/results.json', 'utf8'));
-              const s = r.stats;
-              body += `**${s.expected} passed · ${s.unexpected} failed · ${s.flaky} flaky · ${s.skipped} skipped**\n\n`;
-              const fails = [];
-              const walk = (suite, trail) => {
-                for (const sp of suite.specs ?? []) for (const t of sp.tests ?? [])
-                  if (t.status === 'unexpected') fails.push(`- ${[...trail, sp.title].join(' › ')} (${t.projectName})`);
-                for (const c of suite.suites ?? []) walk(c, [...trail, c.title]);
-              };
-              for (const s of r.suites) walk(s, []);
-              if (fails.length) body += '<details><summary>Failures</summary>\n\n' + fails.slice(0, 60).join('\n') + '\n</details>\n';
-            } catch (e) { body += '_No results file — the app may not have started. See logs._\n'; }
+            const fails = [];
+            const total = { expected: 0, unexpected: 0, flaky: 0, skipped: 0 };
+            const walk = (suite, trail) => {
+              for (const sp of suite.specs ?? []) for (const t of sp.tests ?? [])
+                if (t.status === 'unexpected') fails.push(`- ${[...trail, sp.title].join(' › ')} (${t.projectName})`);
+              for (const c of suite.suites ?? []) walk(c, [...trail, c.title]);
+            };
+            // The visitors' results were renamed before the owner run wrote results.json.
+            for (const file of ['e2e/results-visitors.json', 'e2e/results.json']) {
+              try {
+                const r = JSON.parse(fs.readFileSync(file, 'utf8'));
+                for (const k in total) total[k] += r.stats[k];
+                for (const s of r.suites) walk(s, []);
+              } catch (e) { body += `_No results in ${file}: the app may not have started. See logs._\n`; }
+            }
+            body += `**${total.expected} passed · ${total.unexpected} failed · ${total.flaky} flaky · ${total.skipped} skipped**\n\n`;
+            if (fails.length) body += '<details><summary>Failures</summary>\n\n' + fails.slice(0, 60).join('\n') + '\n</details>\n';
             body += `\n[Screenshots, videos & traces](${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID})`;
             const { data: comments } = await github.rest.issues.listComments({ ...context.repo, issue_number: context.issue.number });
             const mine = comments.find(c => c.body.startsWith('### 🧑‍🎨 User acceptance tests'));
