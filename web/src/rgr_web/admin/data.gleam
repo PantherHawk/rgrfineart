@@ -241,6 +241,7 @@ pub fn user_row() -> Decoder(Row) {
   use joined <- text("joined")
   use seen <- text("last_seen")
   use favorites <- decode.field("favorites", decode.int)
+  use viewed <- decode.field("viewed", decode.int)
   use inquiries <- decode.field("inquiries", decode.int)
   decode.success(Row(
     0,
@@ -251,8 +252,48 @@ pub fn user_row() -> Decoder(Row) {
       joined,
       seen,
       int.to_string(favorites),
+      int.to_string(viewed),
       int.to_string(inquiries),
     ],
     False,
+  ))
+}
+
+/// One analytics table.
+pub type Section {
+  Section(title: String, heading: String, rows: List(Row))
+}
+
+fn stat_rows() -> Decoder(List(Row)) {
+  decode.list({
+    use label <- text("label")
+    use views <- decode.field("views", decode.int)
+    use visitors <- decode.field("visitors", decode.int)
+    decode.success(Row(
+      0,
+      [label, int.to_string(views), int.to_string(visitors)],
+      False,
+    ))
+  })
+}
+
+/// The report, plus the number of crawler visits.
+pub fn report_decoder() -> Decoder(#(List(Section), Int)) {
+  let section = fn(name, title, heading, then) {
+    use rows <- decode.field(name, stat_rows())
+    then(Section(title, heading, rows))
+  }
+  use pages <- section("pages", "Top pages", "Page")
+  use days <- section("days", "Visits by day", "Day")
+  use works <- section("works", "Top works", "Work")
+  use artists <- section("artists", "Top artists", "Artist")
+  use referrers <- section("referrers", "Referrers", "Site")
+  use misses <- section("misses", "Searches with no results", "Search")
+  use countries <- section("countries", "Countries", "Country")
+  use devices <- section("devices", "Devices", "Device")
+  use bots <- decode.field("bot_views", decode.int)
+  decode.success(#(
+    [pages, days, works, artists, referrers, misses, countries, devices],
+    bots,
   ))
 }

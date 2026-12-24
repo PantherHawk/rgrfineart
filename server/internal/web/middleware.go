@@ -17,7 +17,7 @@ import (
 // middleware order (outermost first): recover → security headers → legacy
 // redirects → session → CSRF/origin → admin gate → handlers.
 func (s *server) middleware(next http.Handler) http.Handler {
-	return s.recoverer(s.secure(s.legacy(s.session(s.csrf(s.adminGate(next))))))
+	return s.recoverer(s.secure(s.legacy(s.session(s.csrf(s.adminGate(s.track(next)))))))
 }
 
 func newNonce() string {

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pantherhawk/rgrfineart/server/internal/analytics"
 	"github.com/pantherhawk/rgrfineart/server/internal/auth"
 	"github.com/pantherhawk/rgrfineart/server/internal/catalog"
 	"github.com/pantherhawk/rgrfineart/server/internal/inquiry"
@@ -109,6 +110,7 @@ type Deps struct {
 	Admin      Admin         // optional: the admin API
 	Media      media.Storage // optional: image uploads
 	ImageFiles http.Handler  // optional: serves /img/ when images are on local disk
+	Analytics  Analytics     // optional: page view counting
 	TrustProxy bool
 	// Providers are the configured OIDC verifiers by name ("google", "apple").
 	// The sign-in page offers exactly these.
@@ -124,6 +126,7 @@ type server struct {
 	tpl    map[string]*template.Template
 	assets *assets
 	log    *slog.Logger
+	salts  *analytics.SaltRing
 }
 
 // New returns the root handler with all middleware applied. It panics if the
@@ -135,7 +138,7 @@ func New(d Deps) http.Handler {
 
 // build assembles the server; tests use it to add assets before routing.
 func build(d Deps) *server {
-	s := &server{Deps: d, log: d.Log}
+	s := &server{Deps: d, log: d.Log, salts: newSalts()}
 	s.Config.AuthProviders = s.Config.AuthProviders[:0:0]
 	for name := range d.Providers {
 		s.Config.AuthProviders = append(s.Config.AuthProviders, name)

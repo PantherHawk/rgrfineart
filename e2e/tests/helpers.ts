@@ -19,7 +19,7 @@ export async function signIn(page: Page, email: string, next = "/") {
 export async function signOut(page: Page) {
   await page.getByRole("button", { name: /account menu/i }).click();
   await page.getByRole("button", { name: /sign out/i }).click();
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
 }
 
 /** Visible caption block on an artwork page. */

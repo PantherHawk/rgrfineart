@@ -15,8 +15,9 @@ import lustre/element.{type Element}
 import lustre/element/html
 import lustre/event
 import rgr_web/admin/data.{
-  type Form, type Image, type Record, type Route, type Row, Analytics, Artists,
-  Artworks, Dashboard, Image, Inquiries, NewArtwork, People, Record,
+  type Form, type Image, type Record, type Route, type Row, type Section,
+  Analytics, Artists, Artworks, Dashboard, Image, Inquiries, NewArtwork, People,
+  Record,
 }
 
 pub type Notice {
@@ -31,6 +32,8 @@ pub type Model {
     rows: List(Row),
     artists: List(Record),
     summary: List(#(String, Int)),
+    report: List(Section),
+    bots: Int,
     editing: Option(Record),
     typing: String,
     notice: Option(Notice),
@@ -43,6 +46,7 @@ pub type Msg {
   GotArtists(List(Record))
   GotSummary(List(#(String, Int)))
   GotRecord(Record)
+  GotReport(#(List(Section), Int))
   SavedRecord(Record)
   Uploaded(Image)
   Changed
@@ -81,6 +85,8 @@ fn init(csrf: String) -> #(Model, Effect(Msg)) {
       rows: [],
       artists: [],
       summary: [],
+      report: [],
+      bots: 0,
       editing: None,
       typing: "",
       notice: None,
@@ -183,7 +189,15 @@ fn load(model: Model) -> Effect(Msg) {
     Artists -> artists
     Inquiries -> rows(model, "/api/admin/inquiries", data.inquiry_row())
     People -> rows(model, "/api/admin/users", data.user_row())
-    Analytics -> effect.none()
+    Analytics ->
+      call(
+        model,
+        "GET",
+        "/api/admin/analytics",
+        "",
+        data.report_decoder(),
+        GotReport,
+      )
   }
 }
 
@@ -240,6 +254,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     GotRows(rows) -> #(Model(..model, rows:), none)
     GotArtists(artists) -> #(Model(..model, artists:), none)
     GotSummary(summary) -> #(Model(..model, summary:), none)
+    GotReport(#(report, bots)) -> #(Model(..model, report:, bots:), none)
     GotRecord(record) -> #(
       Model(..model, editing: Some(record), typing: "", notice: None),
       none,
@@ -393,13 +408,13 @@ fn view(model: Model) -> Element(Msg) {
       Artworks | NewArtwork -> artworks(model)
       Artists -> artists(model)
       Inquiries -> inquiries(model)
-      Analytics -> analytics()
+      Analytics -> analytics(model)
       People ->
         table(
           "Signed-in visitors",
           [
             "Name", "Email", "Role", "Joined", "Last seen", "Saved works",
-            "Inquiries",
+            "Works viewed", "Inquiries",
           ],
           model.rows,
           fn(_) { [] },
@@ -428,12 +443,30 @@ fn dashboard(model: Model) -> Element(Msg) {
   )
 }
 
-fn analytics() -> Element(Msg) {
+fn analytics(model: Model) -> Element(Msg) {
   html.div([], [
     html.h2([], [html.text("Visitors")]),
-    html.p([a.attribute("data-testid", "top-pages")], [
-      html.text("Visitor counts are not collected yet. They come with M7."),
+    html.p([], [
+      html.text(
+        "Last 30 days, without cookies. Your own visits are not counted. Search engine and other crawler visits: "
+        <> int.to_string(model.bots),
+      ),
     ]),
+    ..list.map(model.report, fn(section) {
+      let id = case section.title {
+        "Top pages" -> [a.attribute("data-testid", "top-pages")]
+        _ -> []
+      }
+      html.section(id, [
+        html.h3([], [html.text(section.title)]),
+        table(
+          section.title,
+          [section.heading, "Views", "Visitors"],
+          section.rows,
+          fn(_) { [] },
+        ),
+      ])
+    })
   ])
 }
 
