@@ -20,3 +20,7 @@ updates:
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
+    # DESIGN §7 pins Litestream to 0.3.x; 0.5 silently ignores our retention settings.
+    ignore:
+      - dependency-name: litestream/litestream
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
