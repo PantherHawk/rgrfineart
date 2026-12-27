@@ -1,0 +1,27 @@
+name: Backup restore test
+
+# DESIGN §7: the restore path is tested on every change and weekly. It uses a
+# file replica, so it needs no secrets and does not touch the R2 backups.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    name: Backup — restore test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Take Litestream from the same image production uses
+        run: |
+          docker build --target litestream -t rgr:litestream .
+          docker cp "$(docker create rgr:litestream)":/usr/local/bin/litestream "$RUNNER_TEMP/litestream"
+      - run: LITESTREAM_BIN="$RUNNER_TEMP/litestream" make test-deploy
