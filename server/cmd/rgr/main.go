@@ -147,6 +147,22 @@ func purgeSessions(ctx context.Context, st *store.Store, log *slog.Logger) {
 	}
 }
 
+// maintainAnalytics rolls up and prunes page views at start and then daily.
+func maintainAnalytics(ctx context.Context, st *store.Store, log *slog.Logger) {
+	t := time.NewTicker(24 * time.Hour)
+	defer t.Stop()
+	for {
+		if err := st.MaintainAnalytics(ctx, time.Now()); err != nil {
+			log.Warn("analytics maintenance", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -196,6 +212,7 @@ func main() {
 
 	h := web.New(web.Deps{
 		Admin:      st,
+		Analytics:  st,
 		Media:      storage,
 		ImageFiles: imageFiles,
 		Config: web.Config{
@@ -215,6 +232,7 @@ func main() {
 		Log:         log,
 	})
 	go purgeSessions(ctx, st, log)
+	go maintainAnalytics(ctx, st, log)
 
 	srv := &http.Server{
 		Addr:              ":" + env("PORT", "8080"),

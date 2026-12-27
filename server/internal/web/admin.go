@@ -91,7 +91,28 @@ type AdminUser struct {
 	Joined    string `json:"joined"`
 	LastSeen  string `json:"last_seen"`
 	Favorites int    `json:"favorites"`
+	Viewed    int    `json:"viewed"`
 	Inquiries int    `json:"inquiries"`
+}
+
+// Stat is one line of the analytics report.
+type Stat struct {
+	Label    string `json:"label"`
+	Views    int    `json:"views"`
+	Visitors int    `json:"visitors"`
+}
+
+// Report is the analytics dashboard: the last 30 days.
+type Report struct {
+	Days      []Stat `json:"days"`
+	Pages     []Stat `json:"pages"`
+	Works     []Stat `json:"works"`
+	Artists   []Stat `json:"artists"`
+	Referrers []Stat `json:"referrers"`
+	Misses    []Stat `json:"misses"`
+	Countries []Stat `json:"countries"`
+	Devices   []Stat `json:"devices"`
+	BotViews  int    `json:"bot_views"`
 }
 
 // AdminSummary is the dashboard.
@@ -115,6 +136,7 @@ type Admin interface {
 	HandleInquiry(ctx context.Context, id int64) error
 	DeleteInquiry(ctx context.Context, id int64) error
 	AdminUsers(ctx context.Context) ([]AdminUser, error)
+	AdminAnalytics(ctx context.Context, now time.Time) (Report, error)
 }
 
 var (
@@ -202,6 +224,8 @@ func (s *server) adminRoutes(mux *http.ServeMux) {
 		})
 	}
 	handle("GET /api/admin/dashboard", 200, func(r *http.Request) (any, error) { return a.AdminSummary(r.Context()) })
+
+	handle("GET /api/admin/analytics", 200, func(r *http.Request) (any, error) { return a.AdminAnalytics(r.Context(), nowFunc()) })
 
 	handle("GET /api/admin/artists", 200, func(r *http.Request) (any, error) { return items(a.AdminArtists(r.Context())) })
 	saveArtist := func(r *http.Request) (any, error) {

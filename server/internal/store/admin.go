@@ -310,8 +310,9 @@ func (s *Store) DeleteInquiry(ctx context.Context, id int64) error {
 // AdminUsers lists the people who have signed in.
 func (s *Store) AdminUsers(ctx context.Context) ([]web.AdminUser, error) {
 	return collect(ctx, s.DB, `SELECT u.name, u.email, u.role, substr(u.created_at, 1, 10), substr(COALESCE(u.last_seen_at, ''), 1, 10),
-(SELECT COUNT(*) FROM favorites f WHERE f.user_id = u.id), (SELECT COUNT(*) FROM inquiries i WHERE i.user_id = u.id)
+(SELECT COUNT(*) FROM favorites f WHERE f.user_id = u.id),
+(SELECT COUNT(DISTINCT p.path) FROM pageviews p WHERE p.user_id = u.id AND p.path LIKE '/artworks/%'), (SELECT COUNT(*) FROM inquiries i WHERE i.user_id = u.id)
 FROM users u ORDER BY u.last_seen_at DESC, u.id DESC LIMIT 1000`, func(r scanner, u *web.AdminUser) error {
-		return r.Scan(&u.Name, &u.Email, &u.Role, &u.Joined, &u.LastSeen, &u.Favorites, &u.Inquiries)
+		return r.Scan(&u.Name, &u.Email, &u.Role, &u.Joined, &u.LastSeen, &u.Favorites, &u.Viewed, &u.Inquiries)
 	})
 }

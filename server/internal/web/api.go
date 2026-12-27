@@ -93,6 +93,7 @@ func (s *server) apiSearch(w http.ResponseWriter, r *http.Request) {
 		s.jsonError(w, http.StatusInternalServerError, "search failed")
 		return
 	}
+	s.noteMiss(r, page.Total)
 	artists, err := s.artistMap(r)
 	if err != nil {
 		s.log.Error("api search", "err", err)

@@ -153,6 +153,22 @@ CREATE TABLE pageviews_daily (
   PRIMARY KEY (day, path)
 );
 `,
+	`
+-- Searches that found nothing, and crawler hits (counted apart from people).
+CREATE TABLE search_misses (
+  ts      TEXT NOT NULL,
+  visitor TEXT NOT NULL,
+  term    TEXT NOT NULL
+);
+CREATE INDEX search_misses_ts ON search_misses(ts);
+CREATE TABLE bot_daily (
+  day   TEXT NOT NULL,
+  path  TEXT NOT NULL,
+  views INTEGER NOT NULL,
+  PRIMARY KEY (day, path)
+);
+CREATE INDEX pageviews_user ON pageviews(user_id);
+`,
 }
 
 // migrate applies any migrations not yet recorded in user_version.
