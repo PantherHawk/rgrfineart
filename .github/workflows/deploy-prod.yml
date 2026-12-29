@@ -21,8 +21,8 @@ jobs:
       name: production
       url: https://rgrfinearts.com
     steps:
-      - uses: actions/checkout@v7
-      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: superfly/flyctl-actions/setup-flyctl@bbcd1a56a152a17ba6a0f72011ea586b7364cbaa # master
       - name: Deploy
         run: flyctl deploy --config fly.toml --remote-only --wait-timeout 300
         env:

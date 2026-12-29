@@ -1,4 +1,4 @@
-.PHONY: deps fmt lint test test-go test-gleam uat build build-uat islands run dev clean
+.PHONY: test-deploy deps fmt lint test test-go test-gleam uat build build-uat islands run dev clean
 
 deps:
 	cd server && go mod download
@@ -22,6 +22,10 @@ test-go:
 
 test-gleam:
 	cd web && gleam test
+
+# Needs a Litestream 0.3 binary: LITESTREAM_BIN=/path make test-deploy
+test-deploy:
+	sh deploy/run_test.sh
 
 # Bundle the Gleam islands into the files the Go binary embeds.
 ESBUILD := npx -y esbuild@0.28.2
