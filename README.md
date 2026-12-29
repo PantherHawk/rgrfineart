@@ -4,6 +4,7 @@ The new site for **Robert Rosenthal Fine Arts**: American art of the 19th and 20
 
 - **Design (start here):** [`docs/DESIGN.md`](docs/DESIGN.md)
 - **For agents:** [`AGENTS.md`](AGENTS.md)
+- **Set up staging:** [`docs/SETUP.md`](docs/SETUP.md)
 - **Staging:** https://rgrfinearts20.fly.dev (once M8 lands)
 
 | Part | Tech |
